@@ -9,24 +9,24 @@ import org.junit.jupiter.api.Test;
 class StockAlertUnsubscribeTokenServiceTest {
 
   @Test
-  @DisplayName("Should generate and validate HMAC token for a given storeUid")
+  @DisplayName("Should generate and validate HMAC token for a given userId")
   void shouldGenerateAndValidateToken() {
     StockAlertUnsubscribeTokenService service =
         new StockAlertUnsubscribeTokenService("test-secret-key", "", "https://dev.shop-loc.fr/");
-    UUID storeUid = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
 
-    String token = service.generateToken(storeUid);
+    String token = service.generateToken(userId);
     assertThat(token).isNotBlank();
-    assertThat(service.isValidToken(storeUid, token)).isTrue();
+    assertThat(service.isValidToken(userId, token)).isTrue();
     assertThat(service.isValidToken(UUID.randomUUID(), token)).isFalse();
-    assertThat(service.isValidToken(storeUid, token + "x")).isFalse();
-    assertThat(service.isValidToken(storeUid, "")).isFalse();
+    assertThat(service.isValidToken(userId, token + "x")).isFalse();
+    assertThat(service.isValidToken(userId, "")).isFalse();
 
-    String url = service.buildUnsubscribeUrl(storeUid);
+    String url = service.buildUnsubscribeUrl(userId);
     assertThat(url)
         .isEqualTo(
-            "https://dev.shop-loc.fr/v1/stores/stock-alerts/unsubscribe?storeUid="
-                + storeUid
+            "https://dev.shop-loc.fr/v1/users/stock-alerts/unsubscribe?userId="
+                + userId
                 + "&token="
                 + token);
   }

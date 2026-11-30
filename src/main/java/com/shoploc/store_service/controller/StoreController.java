@@ -11,7 +11,6 @@ import com.shoploc.store_service.exception.AccessDeniedException;
 import com.shoploc.store_service.exception.StoreNotFoundException;
 import com.shoploc.store_service.security.RequiresRole;
 import com.shoploc.store_service.security.RoleInterceptor;
-import com.shoploc.store_service.service.StockAlertUnsubscribeTokenService;
 import com.shoploc.store_service.service.StoreService;
 import com.shoploc.store_service.storage.ImageResource;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,14 +22,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.util.HtmlUtils;
 
 @RestController
 @RequestMapping({"/v1/stores", "/api/v1/stores"})
@@ -38,60 +35,9 @@ import org.springframework.web.util.HtmlUtils;
 public class StoreController {
 
   private final StoreService storeService;
-  private final StockAlertUnsubscribeTokenService unsubscribeTokenService;
 
   public StoreController(StoreService storeService) {
-    this(storeService, null);
-  }
-
-  @Autowired
-  public StoreController(
-      StoreService storeService, StockAlertUnsubscribeTokenService unsubscribeTokenService) {
     this.storeService = storeService;
-    this.unsubscribeTokenService = unsubscribeTokenService;
-  }
-
-  @GetMapping(value = "/stock-alerts/unsubscribe", produces = MediaType.TEXT_HTML_VALUE)
-  @Operation(
-      summary = "Désabonne un commerce des alertes email de stock via lien signé (accès public)")
-  public ResponseEntity<String> unsubscribeStockAlerts(
-      @RequestParam UUID storeUid, @RequestParam String token) {
-    if (unsubscribeTokenService == null || !unsubscribeTokenService.isValidToken(storeUid, token)) {
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-          .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
-          .body(
-              buildUnsubscribeHtmlPage(
-                  "Lien invalide", "Ce lien de désabonnement est invalide ou a expiré."));
-    }
-    Store updated = storeService.unsubscribeStockAlerts(storeUid);
-    String safeName = HtmlUtils.htmlEscape(updated.getName(), "UTF-8");
-    return ResponseEntity.ok()
-        .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
-        .body(
-            buildUnsubscribeHtmlPage(
-                "Désabonnement confirmé",
-                "Vous ne recevrez plus d'emails d'alerte de stock pour l'établissement <strong>"
-                    + safeName
-                    + "</strong>."));
-  }
-
-  private static String buildUnsubscribeHtmlPage(String title, String messageHtml) {
-    return """
-        <!DOCTYPE html>
-        <html lang="fr">
-        <head><meta charset="UTF-8"><title>%s — ShopLoc</title></head>
-        <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8fafc;color:#1e293b;padding:40px 16px;margin:0;">
-          <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:32px;text-align:center;">
-            <h1 style="margin:0 0 12px;font-size:22px;color:#0f172a;">%s</h1>
-            <p style="margin:0;font-size:15px;line-height:1.6;color:#475569;">%s</p>
-          </div>
-        </body>
-        </html>
-        """
-        .formatted(
-            HtmlUtils.htmlEscape(title, "UTF-8"),
-            HtmlUtils.htmlEscape(title, "UTF-8"),
-            messageHtml);
   }
 
   @GetMapping("/page")

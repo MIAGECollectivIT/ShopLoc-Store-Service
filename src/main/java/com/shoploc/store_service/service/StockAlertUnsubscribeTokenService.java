@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Generates and verifies stateless HMAC-SHA256 tokens for one-click stock-alert email
- * unsubscription links.
+ * unsubscription links targeting the merchant user in users-service.
  */
 @Service
 public class StockAlertUnsubscribeTokenService {
@@ -25,59 +25,70 @@ public class StockAlertUnsubscribeTokenService {
 
   public StockAlertUnsubscribeTokenService(
       @Value("${app.stock-alerts.unsubscribe-secret:}") String explicitSecret,
-      @Value("${spring.datasource.password:}") String datasourcePassword,
+      @Value("${application.security.jwt.public-key:}") String jwtPublicKey,
       @Value("${app.public-base-url:https://shop-loc.fr}") String publicBaseUrl) {
-    this.secretKeyBytes = resolveSecretKey(explicitSecret, datasourcePassword);
+    this.secretKeyBytes = resolveSecretKey(explicitSecret, jwtPublicKey);
     this.publicBaseUrl = normalizeBaseUrl(publicBaseUrl);
   }
 
-  public String generateToken(UUID storeUid) {
-    if (storeUid == null) {
-      throw new IllegalArgumentException("storeUid must not be null");
+  public String generateToken(UUID userId) {
+    if (userId == null) {
+      throw new IllegalArgumentException("userId must not be null");
     }
     try {
       Mac mac = Mac.getInstance(HMAC_ALGORITHM);
       mac.init(new SecretKeySpec(secretKeyBytes, HMAC_ALGORITHM));
-      byte[] digest = mac.doFinal(storeUid.toString().getBytes(StandardCharsets.UTF_8));
+      byte[] digest = mac.doFinal(userId.toString().getBytes(StandardCharsets.UTF_8));
       return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
     } catch (GeneralSecurityException ex) {
       throw new IllegalStateException("Failed to compute stock alert unsubscribe HMAC", ex);
     }
   }
 
-  public boolean isValidToken(UUID storeUid, String token) {
-    if (storeUid == null || token == null || token.isBlank()) {
+  public boolean isValidToken(UUID userId, String token) {
+    if (userId == null || token == null || token.isBlank()) {
       return false;
     }
-    String expected = generateToken(storeUid);
+    String expected = generateToken(userId);
     return MessageDigest.isEqual(
         expected.getBytes(StandardCharsets.UTF_8), token.trim().getBytes(StandardCharsets.UTF_8));
   }
 
-  public String buildUnsubscribeUrl(UUID storeUid) {
+  public String buildUnsubscribeUrl(UUID userId) {
     return publicBaseUrl
-        + "/v1/stores/stock-alerts/unsubscribe?storeUid="
-        + storeUid
+        + "/v1/users/stock-alerts/unsubscribe?userId="
+        + userId
         + "&token="
-        + generateToken(storeUid);
+        + generateToken(userId);
   }
 
   public String getPublicBaseUrl() {
     return publicBaseUrl;
   }
 
-  private static byte[] resolveSecretKey(String explicitSecret, String datasourcePassword) {
+  private static byte[] resolveSecretKey(String explicitSecret, String jwtPublicKey) {
     if (explicitSecret != null && !explicitSecret.isBlank()) {
       return sha256(explicitSecret.getBytes(StandardCharsets.UTF_8));
     }
-    if (datasourcePassword != null && !datasourcePassword.isBlank()) {
+    String normalizedKey = normalizeKeyMaterial(jwtPublicKey);
+    if (!normalizedKey.isBlank()) {
       return sha256(
-          (datasourcePassword + ":shoploc-stock-alert-unsubscribe")
-              .getBytes(StandardCharsets.UTF_8));
+          (normalizedKey + ":shoploc-stock-alert-unsubscribe").getBytes(StandardCharsets.UTF_8));
     }
     byte[] randomKey = new byte[32];
     new SecureRandom().nextBytes(randomKey);
     return randomKey;
+  }
+
+  private static String normalizeKeyMaterial(String rawKey) {
+    if (rawKey == null || rawKey.isBlank()) {
+      return "";
+    }
+    return rawKey
+        .replace("-----BEGIN PUBLIC KEY-----", "")
+        .replace("-----END PUBLIC KEY-----", "")
+        .replace("\\n", "")
+        .replaceAll("\\s+", "");
   }
 
   private static byte[] sha256(byte[] input) {

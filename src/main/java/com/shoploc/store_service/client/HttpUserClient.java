@@ -152,6 +152,11 @@ public class HttpUserClient implements UserClient {
 
   @Override
   public Optional<String> getUserEmail(UUID userId) {
+    return getUserAlertContact(userId).map(UserAlertContact::email);
+  }
+
+  @Override
+  public Optional<UserAlertContact> getUserAlertContact(UUID userId) {
     if (userId == null) {
       return Optional.empty();
     }
@@ -159,10 +164,12 @@ public class HttpUserClient implements UserClient {
       Map<?, ?> resp =
           restClient.get().uri("/v1/users/{userId}", userId).retrieve().body(Map.class);
       if (resp != null && resp.get("email") instanceof String email && !email.isBlank()) {
-        return Optional.of(email.trim());
+        boolean stockAlertsEnabled =
+            !(resp.get("stockAlertsEnabled") instanceof Boolean enabled) || enabled;
+        return Optional.of(new UserAlertContact(email.trim(), stockAlertsEnabled));
       }
     } catch (Exception e) {
-      log.warn("Could not retrieve user email for user {}: {}", userId, e.getMessage());
+      log.warn("Could not retrieve user contact for user {}: {}", userId, e.getMessage());
     }
     return Optional.empty();
   }

@@ -10,6 +10,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class StockAlertEmailService {
@@ -104,6 +105,11 @@ public class StockAlertEmailService {
             ? "Ce produit n'a plus aucune unité en stock et a été basculé en statut indisponible sur votre vitrine Click & Collect."
             : "Le stock de ce produit a franchi le seuil d'alerte configuré. Pensez à réapprovisionner.";
 
+    String escapedStoreName = storeName != null ? HtmlUtils.htmlEscape(storeName) : "";
+    String escapedProductName = productName != null ? HtmlUtils.htmlEscape(productName) : "";
+    String escapedProductRef =
+        productReference != null ? HtmlUtils.htmlEscape(productReference) : "";
+
     return """
         <!DOCTYPE html>
         <html lang="fr">
@@ -178,12 +184,12 @@ public class StockAlertEmailService {
             isOutOfStock ? "#fef2f2" : "#fffbeb",
             isOutOfStock ? "#fecaca" : "#fde68a",
             alertHeaderColor,
-            storeName,
+            escapedStoreName,
             statusTitle,
             statusDescription,
-            storeName,
-            productName,
-            productReference,
+            escapedStoreName,
+            escapedProductName,
+            escapedProductRef,
             alertHeaderColor,
             currentStock,
             alertThreshold);
@@ -196,6 +202,11 @@ public class StockAlertEmailService {
       int currentStock,
       int alertThreshold,
       boolean isOutOfStock) {
+    String escapedStoreName = storeName != null ? HtmlUtils.htmlEscape(storeName) : "";
+    String escapedProductName = productName != null ? HtmlUtils.htmlEscape(productName) : "";
+    String escapedProductRef =
+        productReference != null ? HtmlUtils.htmlEscape(productReference) : "";
+
     return """
         [Alerte Stock ShopLoc]
         Établissement : %s

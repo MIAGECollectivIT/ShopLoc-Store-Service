@@ -47,10 +47,15 @@ public class StoreResponse {
   }
 
   public static StoreResponse fromEntity(Store store) {
-    return fromEntity(store, false);
+    return fromEntity(store, false, false);
   }
 
   public static StoreResponse fromEntity(Store store, boolean includeSensitiveAudit) {
+    return fromEntity(store, includeSensitiveAudit, includeSensitiveAudit);
+  }
+
+  public static StoreResponse fromEntity(
+      Store store, boolean includeSensitiveAudit, boolean includeBankDetails) {
     if (store == null) {
       return null;
     }
@@ -61,7 +66,7 @@ public class StoreResponse {
             store.getAddress(),
             store.getUrl(),
             store.getCategory(),
-            store.getRib(),
+            includeBankDetails ? store.getRib() : null,
             store.getOwnerUid());
     response.setOpeningHours(store.getOpeningHours());
     response.setLatitude(store.getLatitude());

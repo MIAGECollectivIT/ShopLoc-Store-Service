@@ -17,10 +17,8 @@ import java.security.PublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,13 +33,15 @@ public class JwtValidatorService {
   @Value("${application.security.jwt.public-key:}")
   private String publicKeyString;
 
+  @Value("${application.security.jwt.issuer:}")
+  private String expectedIssuer;
+
   @Value("${services.users.url:http://users-service:8080}")
   private String usersServiceUrl;
 
   private final ObjectMapper objectMapper = new ObjectMapper();
-  private PublicKey verificationKey;
-  private final Set<String> cachedRevokedJtis =
-      Collections.newSetFromMap(new ConcurrentHashMap<>());
+  private volatile PublicKey verificationKey;
+  private volatile Set<String> cachedRevokedJtis = Set.of();
   private volatile long lastRevocationFetchTime;
 
   private final HttpClient httpClient =
@@ -116,17 +116,22 @@ public class JwtValidatorService {
   }
 
   public Claims validateAndExtractClaims(String token) {
-    if (verificationKey == null) {
+    PublicKey key = this.verificationKey;
+    if (key == null) {
       fetchPublicKeyFromUsersService();
+      key = this.verificationKey;
     }
-    if (verificationKey == null) {
+    if (key == null) {
       throw new UnauthorizedException("Clé de vérification JWT non configurée ou indisponible.");
     }
 
     Claims claims;
     try {
-      claims =
-          Jwts.parser().verifyWith(verificationKey).build().parseSignedClaims(token).getPayload();
+      var parserBuilder = Jwts.parser().verifyWith(key);
+      if (expectedIssuer != null && !expectedIssuer.isBlank()) {
+        parserBuilder.requireIssuer(expectedIssuer.trim());
+      }
+      claims = parserBuilder.build().parseSignedClaims(token).getPayload();
     } catch (JwtException | IllegalArgumentException ex) {
       throw new UnauthorizedException("Jeton JWT invalide ou expiré : " + ex.getMessage(), ex);
     }
@@ -174,10 +179,10 @@ public class JwtValidatorService {
             }
           }
         }
-        cachedRevokedJtis.clear();
-        cachedRevokedJtis.addAll(newRevoked);
+        Set<String> updatedRevoked = Set.copyOf(newRevoked);
+        this.cachedRevokedJtis = updatedRevoked;
         log.debug(
-            "Liste des jetons révoqués rafraîchie : {} jetons actifs.", cachedRevokedJtis.size());
+            "Liste des jetons révoqués rafraîchie : {} jetons actifs.", updatedRevoked.size());
       }
     } catch (Exception ex) {
       log.debug("Impossible de rafraîchir la liste des jetons révoqués : {}", ex.getMessage());
@@ -193,6 +198,10 @@ public class JwtValidatorService {
   }
 
   public void addRevokedJtiForTest(String jti) {
-    cachedRevokedJtis.add(jti);
+    if (jti != null && !jti.isBlank()) {
+      Set<String> updated = new HashSet<>(this.cachedRevokedJtis);
+      updated.add(jti);
+      this.cachedRevokedJtis = Set.copyOf(updated);
+    }
   }
 }

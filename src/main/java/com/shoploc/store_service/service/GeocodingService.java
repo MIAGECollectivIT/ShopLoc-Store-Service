@@ -14,13 +14,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,11 +37,19 @@ public class GeocodingService {
   private static final Logger log = LoggerFactory.getLogger(GeocodingService.class);
   private static final String BAN_API_URL = "https://api-adresse.data.gouv.fr/search/?q=";
   private static final Duration TIMEOUT = Duration.ofSeconds(2);
+  private static final int MAX_CACHE_SIZE = 2000;
 
   private final StoreRepository storeRepository;
   private final HttpClient httpClient;
   private final ObjectMapper objectMapper;
-  private final Map<String, Optional<Coordinates>> cache = new ConcurrentHashMap<>();
+  private final Map<String, Coordinates> cache =
+      Collections.synchronizedMap(
+          new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Coordinates> eldest) {
+              return size() > MAX_CACHE_SIZE;
+            }
+          });
 
   public record Coordinates(double latitude, double longitude) {}
 
@@ -66,7 +74,13 @@ public class GeocodingService {
       return Optional.empty();
     }
     String normalizedKey = normalizeAddressKey(address);
-    return cache.computeIfAbsent(normalizedKey, this::executeGeocodingLookup);
+    Coordinates cached = cache.get(normalizedKey);
+    if (cached != null) {
+      return Optional.of(cached);
+    }
+    Optional<Coordinates> resolved = executeGeocodingLookup(normalizedKey);
+    resolved.ifPresent(coords -> cache.put(normalizedKey, coords));
+    return resolved;
   }
 
   /**
@@ -179,7 +193,7 @@ public class GeocodingService {
 
   public void putInCache(String address, Coordinates coordinates) {
     if (address != null && coordinates != null) {
-      cache.put(normalizeAddressKey(address), Optional.of(coordinates));
+      cache.put(normalizeAddressKey(address), coordinates);
     }
   }
 

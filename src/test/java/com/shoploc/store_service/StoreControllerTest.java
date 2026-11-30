@@ -108,8 +108,9 @@ class StoreControllerTest {
             "FR7630006000011234567890189",
             ownerUid);
 
-    ResponseEntity<StoreResponse> response =
-        storeController.createStore(request, (HttpServletRequest) null);
+    HttpServletRequest servletRequest = mock(HttpServletRequest.class);
+    when(servletRequest.getAttribute(RoleInterceptor.ATTR_USER_ROLE)).thenReturn("ADMIN");
+    ResponseEntity<StoreResponse> response = storeController.createStore(request, servletRequest);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     StoreResponse body = response.getBody();
@@ -130,7 +131,7 @@ class StoreControllerTest {
   void shouldCreateStoreWithUploadedImageWhenMultipartProvided() {
     UUID ownerUid = UUID.randomUUID();
     when(userClient.userExists(ownerUid)).thenReturn(true);
-    when(imageStorageService.uploadStoreImage(any()))
+    when(imageStorageService.uploadStoreImage(any(UUID.class), any()))
         .thenReturn("https://dev.shop-loc.fr/storage/store-images/sample-uuid.jpg");
 
     StoreCreateRequest request =
@@ -154,7 +155,7 @@ class StoreControllerTest {
     assertThat(body.getUrl())
         .isEqualTo("https://dev.shop-loc.fr/storage/store-images/sample-uuid.jpg");
 
-    verify(imageStorageService).uploadStoreImage(mockFile);
+    verify(imageStorageService).uploadStoreImage(any(UUID.class), eq(mockFile));
     verify(userClient).linkStoreToUser(eq(ownerUid), eq(body.getUid()));
   }
 
@@ -479,7 +480,7 @@ class StoreControllerTest {
     org.springframework.web.multipart.MultipartFile imageFile =
         new org.springframework.mock.web.MockMultipartFile(
             "image", "nouvelle.jpg", "image/jpeg", new byte[] {0x10, 0x20});
-    when(imageStorageService.uploadStoreImage(imageFile))
+    when(imageStorageService.uploadStoreImage(any(UUID.class), eq(imageFile)))
         .thenReturn("https://cdn.shoploc.fr/store-images/new.jpg");
 
     ResponseEntity<StoreResponse> response =
@@ -489,8 +490,9 @@ class StoreControllerTest {
     assertThat(response.getBody()).isNotNull();
     assertThat(response.getBody().getUrl())
         .isEqualTo("https://cdn.shoploc.fr/store-images/new.jpg");
-    verify(imageStorageService).deleteImage("https://cdn.shoploc.fr/store-images/old.jpg");
-    verify(imageStorageService).uploadStoreImage(imageFile);
+    verify(imageStorageService)
+        .deleteImage(any(UUID.class), eq("https://cdn.shoploc.fr/store-images/old.jpg"));
+    verify(imageStorageService).uploadStoreImage(any(UUID.class), eq(imageFile));
   }
 
   @Test

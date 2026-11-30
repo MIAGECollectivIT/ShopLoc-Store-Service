@@ -227,7 +227,7 @@ class ProductServiceTest {
   void shouldUploadImageWhenProvided() {
     when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(sampleStore));
     when(productRepository.existsByStoreIdAndReference(1L, "REF-IMG")).thenReturn(false);
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenReturn("https://s3.shoploc.fr/prod.jpg");
     when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -526,14 +526,15 @@ class ProductServiceTest {
 
     MockMultipartFile newImage =
         new MockMultipartFile("image", "new.jpg", "image/jpeg", new byte[] {1, 2, 3});
-    when(imageStorageService.uploadProductImage(newImage))
+    when(imageStorageService.uploadProductImage(any(UUID.class), eq(newImage)))
         .thenReturn("https://cdn.shoploc.fr/product-images/new.jpg");
 
     ProductResponse response =
         productService.updateProductImage(storeUid, productUid, newImage, ownerUid, "MERCHANT");
 
     assertThat(response.getImageUrl()).isEqualTo("https://cdn.shoploc.fr/product-images/new.jpg");
-    verify(imageStorageService).deleteImage("https://cdn.shoploc.fr/product-images/old.png");
+    verify(imageStorageService)
+        .deleteImage(any(UUID.class), eq("https://cdn.shoploc.fr/product-images/old.png"));
     verify(productRepository).save(sampleProduct);
   }
 

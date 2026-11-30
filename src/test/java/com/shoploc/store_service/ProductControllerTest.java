@@ -161,7 +161,7 @@ class ProductControllerTest {
   @Test
   @DisplayName("POST /v1/stores/{storeUid}/products (Multipart) - Should upload image to S3")
   void shouldCreateProductMultipartWithImage() {
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenReturn("https://minio.shoploc.fr/products/miel.png");
 
     ProductCreateRequest request =
@@ -301,7 +301,7 @@ class ProductControllerTest {
   void shouldRejectUnsupportedFileFormatOnProductCreation() {
     MockMultipartFile invalidFile =
         new MockMultipartFile("image", "facture.pdf", "application/pdf", new byte[] {1, 2, 3});
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenThrow(new InvalidFileException("Format de fichier non supporté (application/pdf)"));
 
     ProductCreateRequest request =
@@ -320,7 +320,7 @@ class ProductControllerTest {
   void shouldThrowFileStorageExceptionWhenS3UnavailableOnCreation() {
     MockMultipartFile validImage =
         new MockMultipartFile("image", "photo.png", "image/png", new byte[] {1, 2, 3});
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenThrow(
             new FileStorageException(
                 "Échec de l'upload de l'image sur le stockage S3 MinIO",
@@ -347,7 +347,7 @@ class ProductControllerTest {
 
     MockMultipartFile validImage =
         new MockMultipartFile("image", "new-photo.jpg", "image/jpeg", new byte[] {1, 2, 3});
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenThrow(
             new FileStorageException(
                 "Échec de l'upload de l'image sur le stockage S3 MinIO",
@@ -426,7 +426,7 @@ class ProductControllerTest {
 
     MockMultipartFile imageFile =
         new MockMultipartFile("image", "new-art.png", "image/png", new byte[] {1, 2, 3});
-    when(imageStorageService.uploadProductImage(any()))
+    when(imageStorageService.uploadProductImage(any(UUID.class), any()))
         .thenReturn("https://cdn.shoploc.fr/product-images/new-art.png");
 
     MockHttpServletRequest servletRequest = createMockRequest("MERCHANT", ownerUid);

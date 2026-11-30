@@ -47,7 +47,13 @@ public class StockAlertEmailService {
       int currentStock,
       int alertThreshold) {
     sendStockAlertAsync(
-        merchantEmail, null, storeName, productName, productReference, currentStock, alertThreshold);
+        merchantEmail,
+        null,
+        storeName,
+        productName,
+        productReference,
+        currentStock,
+        alertThreshold);
   }
 
   @Async

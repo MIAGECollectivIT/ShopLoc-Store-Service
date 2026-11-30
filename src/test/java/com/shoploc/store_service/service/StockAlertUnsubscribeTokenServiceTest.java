@@ -12,8 +12,7 @@ class StockAlertUnsubscribeTokenServiceTest {
   @DisplayName("Should generate and validate HMAC token for a given storeUid")
   void shouldGenerateAndValidateToken() {
     StockAlertUnsubscribeTokenService service =
-        new StockAlertUnsubscribeTokenService(
-            "test-secret-key", "", "https://dev.shop-loc.fr/");
+        new StockAlertUnsubscribeTokenService("test-secret-key", "", "https://dev.shop-loc.fr/");
     UUID storeUid = UUID.randomUUID();
 
     String token = service.generateToken(storeUid);
@@ -32,4 +31,3 @@ class StockAlertUnsubscribeTokenServiceTest {
                 + token);
   }
 }
-

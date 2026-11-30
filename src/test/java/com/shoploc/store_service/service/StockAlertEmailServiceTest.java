@@ -92,7 +92,8 @@ class StockAlertEmailServiceTest {
   }
 
   @Test
-  @DisplayName("sendStockAlertAsync should include signed unsubscribe link when storeUid is provided")
+  @DisplayName(
+      "sendStockAlertAsync should include signed unsubscribe link when storeUid is provided")
   void shouldIncludeUnsubscribeLinkWhenStoreUidProvided() throws Exception {
     StockAlertUnsubscribeTokenService tokenService =
         new StockAlertUnsubscribeTokenService("secret", "", "https://shop-loc.fr");

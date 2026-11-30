@@ -61,9 +61,7 @@ public class StoreController {
           .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
           .body(
               buildUnsubscribeHtmlPage(
-                  "Lien invalide",
-                  "Ce lien de désabonnement est invalide ou a expiré.",
-                  null));
+                  "Lien invalide", "Ce lien de désabonnement est invalide ou a expiré.", null));
     }
     Store updated = storeService.unsubscribeStockAlerts(storeUid);
     String safeName = HtmlUtils.htmlEscape(updated.getName(), "UTF-8");

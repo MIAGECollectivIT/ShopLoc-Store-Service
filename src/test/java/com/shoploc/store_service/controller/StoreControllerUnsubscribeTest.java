@@ -47,4 +47,3 @@ class StoreControllerUnsubscribeTest {
     verify(storeService, never()).unsubscribeStockAlerts(UUID.randomUUID());
   }
 }
-

@@ -99,4 +99,3 @@ public class StockAlertUnsubscribeTokenService {
     return trimmed;
   }
 }
-

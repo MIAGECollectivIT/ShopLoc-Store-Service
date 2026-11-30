@@ -61,7 +61,7 @@ public class StoreController {
           .contentType(MediaType.parseMediaType("text/html; charset=UTF-8"))
           .body(
               buildUnsubscribeHtmlPage(
-                  "Lien invalide", "Ce lien de désabonnement est invalide ou a expiré.", null));
+                  "Lien invalide", "Ce lien de désabonnement est invalide ou a expiré."));
     }
     Store updated = storeService.unsubscribeStockAlerts(storeUid);
     String safeName = HtmlUtils.htmlEscape(updated.getName(), "UTF-8");
@@ -72,17 +72,10 @@ public class StoreController {
                 "Désabonnement confirmé",
                 "Vous ne recevrez plus d'emails d'alerte de stock pour l'établissement <strong>"
                     + safeName
-                    + "</strong>.",
-                unsubscribeTokenService.getPublicBaseUrl()));
+                    + "</strong>."));
   }
 
-  private static String buildUnsubscribeHtmlPage(String title, String messageHtml, String homeUrl) {
-    String homeButton =
-        (homeUrl != null && !homeUrl.isBlank())
-            ? "<p style=\"margin-top:24px;\"><a href=\""
-                + HtmlUtils.htmlEscape(homeUrl, "UTF-8")
-                + "\" style=\"display:inline-block;padding:10px 18px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;\">Retourner sur ShopLoc</a></p>"
-            : "";
+  private static String buildUnsubscribeHtmlPage(String title, String messageHtml) {
     return """
         <!DOCTYPE html>
         <html lang="fr">
@@ -91,7 +84,6 @@ public class StoreController {
           <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:32px;text-align:center;">
             <h1 style="margin:0 0 12px;font-size:22px;color:#0f172a;">%s</h1>
             <p style="margin:0;font-size:15px;line-height:1.6;color:#475569;">%s</p>
-            %s
           </div>
         </body>
         </html>
@@ -99,8 +91,7 @@ public class StoreController {
         .formatted(
             HtmlUtils.htmlEscape(title, "UTF-8"),
             HtmlUtils.htmlEscape(title, "UTF-8"),
-            messageHtml,
-            homeButton);
+            messageHtml);
   }
 
   @GetMapping("/page")

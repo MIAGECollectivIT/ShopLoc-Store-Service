@@ -48,22 +48,32 @@ public class StoreController {
           @RequestParam(required = false) UUID userId,
           @RequestParam(required = false, defaultValue = "false") boolean includeRevoked,
           @RequestParam(defaultValue = "0") int page,
-          @RequestParam(defaultValue = "20") int size) {
-    List<StoreResponse> all = getAllStores(userId, includeRevoked);
+          @RequestParam(defaultValue = "20") int size,
+          HttpServletRequest servletRequest) {
+    int safePage = Math.max(0, page);
+    int safeSize = Math.min(100, Math.max(1, size));
+    List<StoreResponse> all = getAllStores(userId, includeRevoked, servletRequest);
     int total = all.size();
-    int fromIndex = Math.min(page * size, total);
-    int toIndex = Math.min(fromIndex + size, total);
+    int fromIndex = (int) Math.min((long) safePage * safeSize, total);
+    int toIndex = Math.min(fromIndex + safeSize, total);
     List<StoreResponse> content = all.subList(fromIndex, toIndex);
-    int totalPages = size > 0 ? (int) Math.ceil((double) total / size) : 0;
+    int totalPages = (int) Math.ceil((double) total / safeSize);
     return ResponseEntity.ok(
-        com.shoploc.store_service.dto.PageResponse.of(content, page, size, total, totalPages));
+        com.shoploc.store_service.dto.PageResponse.of(
+            content, safePage, safeSize, total, totalPages));
+  }
+
+  public ResponseEntity<com.shoploc.store_service.dto.PageResponse<StoreResponse>>
+      getStoresPaginated(UUID userId, boolean includeRevoked, int page, int size) {
+    return getStoresPaginated(userId, includeRevoked, page, size, null);
   }
 
   @GetMapping
   @Operation(summary = "Récupère tous les commerces (accès public - filtré sur actifs par défaut)")
   public List<StoreResponse> getAllStores(
       @RequestParam(required = false) UUID userId,
-      @RequestParam(required = false, defaultValue = "false") boolean includeRevoked) {
+      @RequestParam(required = false, defaultValue = "false") boolean includeRevoked,
+      HttpServletRequest servletRequest) {
     List<Store> stores;
     if (userId != null) {
       stores = storeService.getStoresByOwnerUid(userId);
@@ -75,13 +85,17 @@ public class StoreController {
 
     List<StoreResponse> responseList = new ArrayList<>();
     for (Store store : stores) {
-      responseList.add(StoreResponse.fromEntity(store));
+      responseList.add(toStoreResponse(store, servletRequest));
     }
     return responseList;
   }
 
+  public List<StoreResponse> getAllStores(UUID userId, boolean includeRevoked) {
+    return getAllStores(userId, includeRevoked, null);
+  }
+
   public List<StoreResponse> getAllStores(UUID userId) {
-    return getAllStores(userId, false);
+    return getAllStores(userId, false, null);
   }
 
   @GetMapping("/me")
@@ -94,10 +108,11 @@ public class StoreController {
       throw new AccessDeniedException(
           "Identifiant commerçant introuvable dans le jeton d'authentification");
     }
+    boolean isAdmin = "ADMIN".equalsIgnoreCase(extractAuthenticatedUserRole(servletRequest));
     List<Store> stores = storeService.getStoresByOwnerUid(authenticatedUserId);
     List<StoreResponse> responseList = new ArrayList<>();
     for (Store store : stores) {
-      responseList.add(StoreResponse.fromEntity(store));
+      responseList.add(StoreResponse.fromEntity(store, isAdmin, true));
     }
     return responseList;
   }
@@ -110,16 +125,22 @@ public class StoreController {
       @RequestParam(name = "query", required = false) String query,
       @RequestParam(name = "q", required = false) String q,
       @RequestParam(name = "category", required = false) List<String> category,
-      @RequestParam(name = "categories", required = false) List<String> categories) {
+      @RequestParam(name = "categories", required = false) List<String> categories,
+      HttpServletRequest servletRequest) {
     String effectiveQuery = resolveSearchQuery(name, query, q);
     List<String> combinedCategories = combineCategories(category, categories);
 
     List<Store> stores = storeService.searchStores(effectiveQuery, combinedCategories);
     List<StoreResponse> responseList = new ArrayList<>();
     for (Store store : stores) {
-      responseList.add(StoreResponse.fromEntity(store));
+      responseList.add(toStoreResponse(store, servletRequest));
     }
     return responseList;
+  }
+
+  public List<StoreResponse> searchStores(
+      String name, String query, String q, List<String> category, List<String> categories) {
+    return searchStores(name, query, q, category, categories, null);
   }
 
   private String resolveSearchQuery(String name, String query, String q) {
@@ -148,15 +169,20 @@ public class StoreController {
 
   @GetMapping("/{storeUid}")
   @Operation(summary = "Récupère un commerce par son uid UUID (accès public)")
-  public ResponseEntity<StoreResponse> getStoreByUid(@PathVariable UUID storeUid) {
+  public ResponseEntity<StoreResponse> getStoreByUid(
+      @PathVariable UUID storeUid, HttpServletRequest servletRequest) {
     Optional<Store> storeOptional = storeService.getStoreByUid(storeUid);
     if (storeOptional.isEmpty()) {
       return ResponseEntity.notFound().build();
     }
 
     Store store = storeOptional.get();
-    StoreResponse response = StoreResponse.fromEntity(store);
+    StoreResponse response = toStoreResponse(store, servletRequest);
     return ResponseEntity.ok(response);
+  }
+
+  public ResponseEntity<StoreResponse> getStoreByUid(UUID storeUid) {
+    return getStoreByUid(storeUid, null);
   }
 
   @GetMapping("/{storeUid}/image")
@@ -168,6 +194,8 @@ public class StoreController {
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(resource.getContentType()))
         .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Content-Security-Policy", "default-src 'none'; sandbox")
         .body(resource.getBytes());
   }
 
@@ -182,7 +210,7 @@ public class StoreController {
       HttpServletRequest servletRequest) {
     resolveAndValidateOwnerUid(request, servletRequest);
     Store createdStore = storeService.createStore(request, image);
-    StoreResponse response = StoreResponse.fromEntity(createdStore);
+    StoreResponse response = toStoreResponse(createdStore, servletRequest);
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
@@ -195,7 +223,7 @@ public class StoreController {
       @Valid @RequestBody StoreCreateRequest request, HttpServletRequest servletRequest) {
     resolveAndValidateOwnerUid(request, servletRequest);
     Store createdStore = storeService.createStore(request);
-    StoreResponse response = StoreResponse.fromEntity(createdStore);
+    StoreResponse response = toStoreResponse(createdStore, servletRequest);
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 
@@ -211,7 +239,7 @@ public class StoreController {
     UUID authenticatedUserId = extractAuthenticatedUserId(servletRequest);
     String userRole = extractAuthenticatedUserRole(servletRequest);
     Store updatedStore = storeService.patchStore(storeUid, request, authenticatedUserId, userRole);
-    return ResponseEntity.ok(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.ok(toStoreResponse(updatedStore, servletRequest));
   }
 
   @PatchMapping(value = "/{storeUid}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -227,7 +255,7 @@ public class StoreController {
     String userRole = extractAuthenticatedUserRole(servletRequest);
     Store updatedStore =
         storeService.updateStoreImage(storeUid, image, authenticatedUserId, userRole);
-    return ResponseEntity.ok(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.ok(toStoreResponse(updatedStore, servletRequest));
   }
 
   @GetMapping("/{storeUid}/absences")
@@ -255,7 +283,8 @@ public class StoreController {
     String userRole = extractAuthenticatedUserRole(servletRequest);
     Store updatedStore =
         storeService.addStoreAbsence(storeUid, request, authenticatedUserId, userRole);
-    return ResponseEntity.status(HttpStatus.CREATED).body(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(toStoreResponse(updatedStore, servletRequest));
   }
 
   @PutMapping("/{storeUid}/absences/{absenceUid}")
@@ -271,7 +300,7 @@ public class StoreController {
     Store updatedStore =
         storeService.updateStoreAbsence(
             storeUid, absenceUid, request, authenticatedUserId, userRole);
-    return ResponseEntity.ok(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.ok(toStoreResponse(updatedStore, servletRequest));
   }
 
   @DeleteMapping("/{storeUid}/absences/{absenceUid}")
@@ -285,7 +314,7 @@ public class StoreController {
     String userRole = extractAuthenticatedUserRole(servletRequest);
     Store updatedStore =
         storeService.deleteStoreAbsenceByUid(storeUid, absenceUid, authenticatedUserId, userRole);
-    return ResponseEntity.ok(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.ok(toStoreResponse(updatedStore, servletRequest));
   }
 
   @DeleteMapping("/{storeUid}/absence")
@@ -298,7 +327,7 @@ public class StoreController {
     UUID authenticatedUserId = extractAuthenticatedUserId(servletRequest);
     String userRole = extractAuthenticatedUserRole(servletRequest);
     Store updatedStore = storeService.clearStoreAbsence(storeUid, authenticatedUserId, userRole);
-    return ResponseEntity.ok(StoreResponse.fromEntity(updatedStore));
+    return ResponseEntity.ok(toStoreResponse(updatedStore, servletRequest));
   }
 
   @PostMapping("/{storeUid}/revoke")
@@ -316,7 +345,7 @@ public class StoreController {
       adminEmail = "ADMIN";
     }
     Store revokedStore = storeService.revokeStore(storeUid, adminEmail);
-    return ResponseEntity.ok(StoreResponse.fromEntity(revokedStore, true));
+    return ResponseEntity.ok(StoreResponse.fromEntity(revokedStore, true, true));
   }
 
   @PostMapping("/{storeUid}/reactivate")
@@ -327,7 +356,19 @@ public class StoreController {
   public ResponseEntity<StoreResponse> reactivateStore(
       @PathVariable UUID storeUid, @Valid @RequestBody StoreReactivateRequest request) {
     Store reactivatedStore = storeService.reactivateStore(storeUid, request);
-    return ResponseEntity.ok(StoreResponse.fromEntity(reactivatedStore));
+    return ResponseEntity.ok(StoreResponse.fromEntity(reactivatedStore, true, true));
+  }
+
+  private StoreResponse toStoreResponse(Store store, HttpServletRequest servletRequest) {
+    String userRole = extractAuthenticatedUserRole(servletRequest);
+    UUID authenticatedUserId = extractAuthenticatedUserId(servletRequest);
+    boolean isAdmin = "ADMIN".equalsIgnoreCase(userRole);
+    boolean isOwnerMerchant =
+        "MERCHANT".equalsIgnoreCase(userRole)
+            && authenticatedUserId != null
+            && store != null
+            && authenticatedUserId.equals(store.getOwnerUid());
+    return StoreResponse.fromEntity(store, isAdmin, isAdmin || isOwnerMerchant);
   }
 
   private UUID extractAuthenticatedUserId(HttpServletRequest servletRequest) {

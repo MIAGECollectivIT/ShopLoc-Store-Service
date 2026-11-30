@@ -6,9 +6,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.mail.Part;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import java.util.Properties;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -86,5 +89,46 @@ class StockAlertEmailServiceTest {
         "merchant@test.fr", "Boulangerie Paul", "Baguette", "REF-1", 2, 5);
 
     verify(javaMailSender, never()).send(any(MimeMessage.class));
+  }
+
+  @Test
+  @DisplayName("sendStockAlertAsync should include signed unsubscribe link when storeUid is provided")
+  void shouldIncludeUnsubscribeLinkWhenStoreUidProvided() throws Exception {
+    StockAlertUnsubscribeTokenService tokenService =
+        new StockAlertUnsubscribeTokenService("secret", "", "https://shop-loc.fr");
+    StockAlertEmailService serviceWithToken =
+        new StockAlertEmailService(mailSenderProvider, "contact@shop-loc.fr", tokenService);
+    when(mailSenderProvider.getIfAvailable()).thenReturn(javaMailSender);
+    MimeMessage mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
+    when(javaMailSender.createMimeMessage()).thenReturn(mimeMessage);
+    UUID storeUid = UUID.randomUUID();
+
+    serviceWithToken.sendStockAlertAsync(
+        "merchant@test.fr", storeUid, "Boulangerie Paul", "Baguette", "BAG-001", 2, 5);
+
+    ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+    verify(javaMailSender).send(captor.capture());
+
+    MimeMessage sentMessage = captor.getValue();
+    String fullContent = extractAllText(sentMessage);
+
+    String expectedUrl = tokenService.buildUnsubscribeUrl(storeUid);
+    assertThat(fullContent).contains("Se désabonner des alertes stock");
+    assertThat(fullContent).contains(expectedUrl);
+  }
+
+  private static String extractAllText(Part part) throws Exception {
+    Object content = part.getContent();
+    if (content instanceof String str) {
+      return str;
+    }
+    if (content instanceof MimeMultipart multipart) {
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < multipart.getCount(); i++) {
+        sb.append(extractAllText(multipart.getBodyPart(i))).append('\n');
+      }
+      return sb.toString();
+    }
+    return "";
   }
 }

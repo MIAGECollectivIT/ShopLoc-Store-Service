@@ -2,9 +2,11 @@ package com.shoploc.store_service.service;
 
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -18,17 +20,40 @@ public class StockAlertEmailService {
 
   private final ObjectProvider<JavaMailSender> mailSenderProvider;
   private final String fromEmail;
+  private final StockAlertUnsubscribeTokenService unsubscribeTokenService;
 
   public StockAlertEmailService(
       ObjectProvider<JavaMailSender> mailSenderProvider,
       @Value("${spring.mail.from:contact@shop-loc.fr}") String fromEmail) {
+    this(mailSenderProvider, fromEmail, null);
+  }
+
+  @Autowired
+  public StockAlertEmailService(
+      ObjectProvider<JavaMailSender> mailSenderProvider,
+      @Value("${spring.mail.from:contact@shop-loc.fr}") String fromEmail,
+      StockAlertUnsubscribeTokenService unsubscribeTokenService) {
     this.mailSenderProvider = mailSenderProvider;
     this.fromEmail = fromEmail;
+    this.unsubscribeTokenService = unsubscribeTokenService;
   }
 
   @Async
   public void sendStockAlertAsync(
       String merchantEmail,
+      String storeName,
+      String productName,
+      String productReference,
+      int currentStock,
+      int alertThreshold) {
+    sendStockAlertAsync(
+        merchantEmail, null, storeName, productName, productReference, currentStock, alertThreshold);
+  }
+
+  @Async
+  public void sendStockAlertAsync(
+      String merchantEmail,
+      UUID storeUid,
       String storeName,
       String productName,
       String productReference,
@@ -65,12 +90,29 @@ public class StockAlertEmailService {
       helper.setTo(merchantEmail.trim());
       helper.setSubject(subject);
 
+      String unsubscribeUrl =
+          (storeUid != null && unsubscribeTokenService != null)
+              ? unsubscribeTokenService.buildUnsubscribeUrl(storeUid)
+              : null;
+
       String html =
           buildHtmlTemplate(
-              storeName, productName, productReference, currentStock, alertThreshold, isOutOfStock);
+              storeName,
+              productName,
+              productReference,
+              currentStock,
+              alertThreshold,
+              isOutOfStock,
+              unsubscribeUrl);
       String text =
           buildTextContent(
-              storeName, productName, productReference, currentStock, alertThreshold, isOutOfStock);
+              storeName,
+              productName,
+              productReference,
+              currentStock,
+              alertThreshold,
+              isOutOfStock,
+              unsubscribeUrl);
 
       helper.setText(text, html);
 
@@ -96,13 +138,20 @@ public class StockAlertEmailService {
       String productReference,
       int currentStock,
       int alertThreshold,
-      boolean isOutOfStock) {
+      boolean isOutOfStock,
+      String unsubscribeUrl) {
     String alertHeaderColor = isOutOfStock ? "#dc2626" : "#f59e0b";
     String statusTitle = isOutOfStock ? "Rupture de Stock" : "Seuil Critique Atteint";
     String statusDescription =
         isOutOfStock
             ? "Ce produit n'a plus aucune unité en stock et a été basculé en statut indisponible sur votre vitrine Click & Collect."
             : "Le stock de ce produit a franchi le seuil d'alerte configuré. Pensez à réapprovisionner.";
+    String unsubscribeBlock =
+        (unsubscribeUrl != null && !unsubscribeUrl.isBlank())
+            ? "<br><a href=\""
+                + unsubscribeUrl
+                + "\" style=\"color:#64748b;text-decoration:underline;\">Se désabonner des alertes stock</a>"
+            : "";
 
     return """
         <!DOCTYPE html>
@@ -167,7 +216,7 @@ public class StockAlertEmailService {
               </p>
             </div>
             <div class="footer">
-              Cet email automatique est envoyé par la plateforme ShopLoc aux commerçants partenaires.
+              Cet email automatique est envoyé par la plateforme ShopLoc aux commerçants partenaires.%s
             </div>
           </div>
         </body>
@@ -186,7 +235,8 @@ public class StockAlertEmailService {
             productReference,
             alertHeaderColor,
             currentStock,
-            alertThreshold);
+            alertThreshold,
+            unsubscribeBlock);
   }
 
   private String buildTextContent(
@@ -195,7 +245,12 @@ public class StockAlertEmailService {
       String productReference,
       int currentStock,
       int alertThreshold,
-      boolean isOutOfStock) {
+      boolean isOutOfStock,
+      String unsubscribeUrl) {
+    String unsubscribeLine =
+        (unsubscribeUrl != null && !unsubscribeUrl.isBlank())
+            ? "\nPour vous désabonner des alertes stock : " + unsubscribeUrl + "\n"
+            : "";
     return """
         [Alerte Stock ShopLoc]
         Établissement : %s
@@ -206,13 +261,14 @@ public class StockAlertEmailService {
         Seuil d'alerte : %d unité(s)
 
         Merci de vous connecter à votre espace commerçant pour ajuster votre stock.
-        """
+        %s"""
         .formatted(
             storeName,
             isOutOfStock ? "RUPTURE DE STOCK" : "SEUIL CRITIQUE ATTEINT",
             productName,
             productReference,
             currentStock,
-            alertThreshold);
+            alertThreshold,
+            unsubscribeLine);
   }
 }

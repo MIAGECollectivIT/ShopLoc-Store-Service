@@ -78,6 +78,9 @@ public class Store {
   @Column(name = "revoked_by", length = 255)
   private String revokedBy;
 
+  @Column(name = "stock_alerts_enabled", nullable = false)
+  private boolean stockAlertsEnabled = true;
+
   @OneToMany(
       mappedBy = "store",
       cascade = CascadeType.ALL,
@@ -378,5 +381,13 @@ public class Store {
 
   public boolean isRevoked() {
     return this.status == StoreStatus.REVOKED;
+  }
+
+  public boolean isStockAlertsEnabled() {
+    return stockAlertsEnabled;
+  }
+
+  public void setStockAlertsEnabled(boolean stockAlertsEnabled) {
+    this.stockAlertsEnabled = stockAlertsEnabled;
   }
 }

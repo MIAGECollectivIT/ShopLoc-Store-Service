@@ -37,6 +37,8 @@ public class StorePatchRequest {
 
   private Double longitude;
 
+  private Boolean stockAlertsEnabled;
+
   private java.util.List<StoreAbsenceRequest> absences;
 
   public StorePatchRequest() {}
@@ -172,5 +174,13 @@ public class StorePatchRequest {
 
   public void setLongitude(Double longitude) {
     this.longitude = longitude;
+  }
+
+  public Boolean getStockAlertsEnabled() {
+    return stockAlertsEnabled;
+  }
+
+  public void setStockAlertsEnabled(Boolean stockAlertsEnabled) {
+    this.stockAlertsEnabled = stockAlertsEnabled;
   }
 }

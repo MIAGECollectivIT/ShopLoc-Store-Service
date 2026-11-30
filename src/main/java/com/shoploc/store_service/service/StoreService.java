@@ -281,6 +281,9 @@ public class StoreService {
     if (request.getOpeningHours() != null) {
       store.setOpeningHours(request.getOpeningHours().trim());
     }
+    if (request.getStockAlertsEnabled() != null) {
+      store.setStockAlertsEnabled(request.getStockAlertsEnabled());
+    }
     if (request.getOwnerUid() != null && "ADMIN".equalsIgnoreCase(userRole)) {
       store.setOwnerUid(request.getOwnerUid());
     }
@@ -293,6 +296,18 @@ public class StoreService {
     }
 
     return storeRepository.save(store);
+  }
+
+  /** Disables stock alert emails for the specified store and evicts the stores cache. */
+  @Transactional
+  @org.springframework.cache.annotation.CacheEvict(value = "stores", allEntries = true)
+  public Store unsubscribeStockAlerts(UUID storeUid) {
+    Store store = findStoreByUidOrThrow(storeUid);
+    if (store.isStockAlertsEnabled()) {
+      store.setStockAlertsEnabled(false);
+      return storeRepository.save(store);
+    }
+    return store;
   }
 
   private void applyBulkAbsencesUpdate(Store store, List<StoreAbsenceRequest> absenceRequests) {

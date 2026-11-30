@@ -26,6 +26,7 @@ public class StoreResponse {
   private StoreStatus status = StoreStatus.ACTIVE;
   private Instant revokedAt;
   private String revokedBy;
+  private Boolean stockAlertsEnabled;
 
   public StoreResponse() {}
 
@@ -73,6 +74,7 @@ public class StoreResponse {
     response.setAbsenceDurationDays(store.getAbsenceDurationDays());
     response.setStatus(store.getStatus());
     response.setRevokedAt(store.getRevokedAt());
+    response.setStockAlertsEnabled(store.isStockAlertsEnabled());
     if (includeSensitiveAudit) {
       response.setRevokedBy(store.getRevokedBy());
     } else {
@@ -237,5 +239,13 @@ public class StoreResponse {
 
   public void setRevokedBy(String revokedBy) {
     this.revokedBy = revokedBy;
+  }
+
+  public Boolean getStockAlertsEnabled() {
+    return stockAlertsEnabled;
+  }
+
+  public void setStockAlertsEnabled(Boolean stockAlertsEnabled) {
+    this.stockAlertsEnabled = stockAlertsEnabled;
   }
 }

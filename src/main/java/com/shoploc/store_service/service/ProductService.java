@@ -347,7 +347,7 @@ public class ProductService {
 
   private void triggerStockAlert(
       Store store, Product product, int targetStock, int alertThreshold) {
-    if (stockAlertEmailService == null) {
+    if (stockAlertEmailService == null || !store.isStockAlertsEnabled()) {
       return;
     }
     String merchantEmail = null;
@@ -357,6 +357,7 @@ public class ProductService {
     if (merchantEmail != null && !merchantEmail.isBlank()) {
       stockAlertEmailService.sendStockAlertAsync(
           merchantEmail,
+          store.getUid(),
           store.getName(),
           product.getName(),
           product.getReference(),

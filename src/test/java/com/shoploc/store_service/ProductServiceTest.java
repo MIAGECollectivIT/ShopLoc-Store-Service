@@ -430,6 +430,7 @@ class ProductServiceTest {
     verify(stockAlertEmailService)
         .sendStockAlertAsync(
             eq("merchant@test.fr"),
+            eq(storeUid),
             eq("Boulangerie Paul"),
             eq("Croissant au beurre"),
             eq("REF-001"),
@@ -458,11 +459,29 @@ class ProductServiceTest {
     verify(stockAlertEmailService)
         .sendStockAlertAsync(
             eq("merchant@test.fr"),
+            eq(storeUid),
             eq("Boulangerie Paul"),
             eq("Croissant au beurre"),
             eq("REF-001"),
             eq(0),
             eq(5));
+  }
+
+  @Test
+  @DisplayName("updateStock should not trigger stock alert when store has unsubscribed")
+  void shouldNotTriggerStockAlertWhenStoreUnsubscribed() {
+    sampleStore.setStockAlertsEnabled(false);
+    sampleProduct.setStockQuantity(10);
+    sampleProduct.setAlertThreshold(5);
+    when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(sampleStore));
+    when(productRepository.findByStoreIdAndUidForUpdate(1L, productUid))
+        .thenReturn(Optional.of(sampleProduct));
+    when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    StockUpdateRequest request = StockUpdateRequest.ofDelta(-6);
+    productService.updateStock(storeUid, productUid, request, ownerUid, "MERCHANT");
+
+    org.mockito.Mockito.verifyNoInteractions(stockAlertEmailService);
   }
 
   @Test

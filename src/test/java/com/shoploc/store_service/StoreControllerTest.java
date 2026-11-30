@@ -108,8 +108,9 @@ class StoreControllerTest {
             "FR7630006000011234567890189",
             ownerUid);
 
-    ResponseEntity<StoreResponse> response =
-        storeController.createStore(request, (HttpServletRequest) null);
+    HttpServletRequest servletRequest = mock(HttpServletRequest.class);
+    when(servletRequest.getAttribute(RoleInterceptor.ATTR_USER_ROLE)).thenReturn("ADMIN");
+    ResponseEntity<StoreResponse> response = storeController.createStore(request, servletRequest);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     StoreResponse body = response.getBody();

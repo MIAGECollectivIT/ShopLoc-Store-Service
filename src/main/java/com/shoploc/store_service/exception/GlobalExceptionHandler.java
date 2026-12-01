@@ -90,7 +90,8 @@ public class GlobalExceptionHandler {
   @ExceptionHandler({
     ProductNotFoundException.class,
     StoreNotFoundException.class,
-    ProductImageNotFoundException.class
+    ProductImageNotFoundException.class,
+    StoreOfferNotFoundException.class
   })
   public ProblemDetail handleNotFoundExceptions(RuntimeException ex) {
     return createProblem(HttpStatus.NOT_FOUND, "not-found", ex.getMessage());

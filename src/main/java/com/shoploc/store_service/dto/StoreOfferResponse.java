@@ -17,6 +17,8 @@ public record StoreOfferResponse(
     UUID freeProductUid,
     String freeProductName,
     Integer freeProductStock,
+    UUID targetProductUid,
+    String targetProductName,
     BigDecimal minCartAmount,
     Integer minItemsCount,
     OfferTargetProfile targetProfile,
@@ -27,7 +29,10 @@ public record StoreOfferResponse(
     Instant updatedAt) {
 
   public static StoreOfferResponse fromEntity(
-      StoreOffer offer, String freeProductName, Integer freeProductStock) {
+      StoreOffer offer,
+      String freeProductName,
+      Integer freeProductStock,
+      String targetProductName) {
     return new StoreOfferResponse(
         offer.getUid(),
         offer.getStoreUid(),
@@ -38,6 +43,8 @@ public record StoreOfferResponse(
         offer.getFreeProductUid(),
         freeProductName,
         freeProductStock,
+        offer.getTargetProductUid(),
+        targetProductName,
         offer.getMinCartAmount(),
         offer.getMinItemsCount(),
         offer.getTargetProfile(),

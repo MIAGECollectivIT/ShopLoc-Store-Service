@@ -75,6 +75,8 @@ public class StoreOfferService {
             .discountValue(resolveDiscountValue(request))
             .freeProductUid(
                 request.offerType() == OfferType.FREE_PRODUCT ? request.freeProductUid() : null)
+            .targetProductUid(
+                request.offerType() == OfferType.FREE_PRODUCT ? null : request.targetProductUid())
             .minCartAmount(request.minCartAmount())
             .minItemsCount(request.minItemsCount())
             .targetProfile(
@@ -102,6 +104,8 @@ public class StoreOfferService {
     offer.setDiscountValue(resolveDiscountValue(request));
     offer.setFreeProductUid(
         request.offerType() == OfferType.FREE_PRODUCT ? request.freeProductUid() : null);
+    offer.setTargetProductUid(
+        request.offerType() == OfferType.FREE_PRODUCT ? null : request.targetProductUid());
     offer.setMinCartAmount(request.minCartAmount());
     offer.setMinItemsCount(request.minItemsCount());
     offer.setTargetProfile(
@@ -134,7 +138,15 @@ public class StoreOfferService {
         freeProductStock = product.getStockQuantity();
       }
     }
-    return StoreOfferResponse.fromEntity(offer, freeProductName, freeProductStock);
+    String targetProductName = null;
+    if (offer.getTargetProductUid() != null) {
+      Product targetProduct = productRepository.findByUid(offer.getTargetProductUid()).orElse(null);
+      if (targetProduct != null) {
+        targetProductName = targetProduct.getName();
+      }
+    }
+    return StoreOfferResponse.fromEntity(
+        offer, freeProductName, freeProductStock, targetProductName);
   }
 
   private void validateRequest(StoreOfferRequest request, Store store) {
@@ -164,6 +176,17 @@ public class StoreOfferService {
     if (request.offerType() == OfferType.PERCENTAGE_DISCOUNT
         && request.discountValue().compareTo(ONE_HUNDRED) > 0) {
       throw new IllegalArgumentException("Le pourcentage de remise ne peut pas dépasser 100 %.");
+    }
+    if (request.targetProductUid() != null) {
+      Product targetProduct =
+          productRepository
+              .findByUid(request.targetProductUid())
+              .orElseThrow(
+                  () -> new ProductNotFoundException(request.targetProductUid().toString()));
+      if (!store.getId().equals(targetProduct.getStoreId())) {
+        throw new IllegalArgumentException(
+            "Le produit ciblé par la remise doit appartenir au même commerce.");
+      }
     }
   }
 

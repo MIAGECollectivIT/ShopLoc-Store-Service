@@ -18,6 +18,7 @@ public record StoreOfferRequest(
     @DecimalMin(value = "0.01", message = "Discount value must be strictly positive")
         BigDecimal discountValue,
     UUID freeProductUid,
+    UUID targetProductUid,
     @DecimalMin(value = "0.00", message = "Minimum cart amount cannot be negative")
         BigDecimal minCartAmount,
     @Min(value = 1, message = "Minimum items count must be at least 1") Integer minItemsCount,

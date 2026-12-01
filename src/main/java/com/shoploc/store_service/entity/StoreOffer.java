@@ -59,6 +59,9 @@ public class StoreOffer {
   @Column(name = "free_product_uid")
   private UUID freeProductUid;
 
+  @Column(name = "target_product_uid")
+  private UUID targetProductUid;
+
   @Column(name = "min_cart_amount", precision = 10, scale = 2)
   private BigDecimal minCartAmount;
 

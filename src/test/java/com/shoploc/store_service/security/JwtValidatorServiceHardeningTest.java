@@ -75,4 +75,60 @@ class JwtValidatorServiceHardeningTest {
     assertThatThrownBy(() -> service.validateAndExtractClaims(token))
         .isInstanceOf(UnauthorizedException.class);
   }
+
+  @Test
+  void authAndInternalServiceIssuersAreAcceptedWhenAllowedIssuersConfigured() {
+    JwtValidatorService service = serviceWithKey(publicKeyBase64);
+    ReflectionTestUtils.setField(service, "expectedIssuer", "shoploc-auth-service");
+    ReflectionTestUtils.setField(
+        service,
+        "allowedIssuersRaw",
+        "shoploc-auth-service,shoploc-sales-service,shoploc-loyalty-service");
+    service.init();
+
+    for (String issuer :
+        new String[] {"shoploc-auth-service", "shoploc-sales-service", "shoploc-loyalty-service"}) {
+      String token =
+          Jwts.builder()
+              .subject("svc")
+              .issuer(issuer)
+              .expiration(new Date(System.currentTimeMillis() + 60_000))
+              .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
+              .compact();
+
+      assertThat(service.validateAndExtractClaims(token).getIssuer()).isEqualTo(issuer);
+    }
+  }
+
+  @Test
+  void unknownOrMissingIssuerIsRejectedWhenAllowedIssuersConfigured() {
+    JwtValidatorService service = serviceWithKey(publicKeyBase64);
+    ReflectionTestUtils.setField(service, "expectedIssuer", "shoploc-auth-service");
+    ReflectionTestUtils.setField(
+        service,
+        "allowedIssuersRaw",
+        "shoploc-auth-service,shoploc-sales-service,shoploc-loyalty-service");
+    service.init();
+
+    String unknownIssuerToken =
+        Jwts.builder()
+            .subject("attacker")
+            .issuer("unknown-issuer")
+            .expiration(new Date(System.currentTimeMillis() + 60_000))
+            .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
+            .compact();
+    String missingIssuerToken =
+        Jwts.builder()
+            .subject("attacker")
+            .expiration(new Date(System.currentTimeMillis() + 60_000))
+            .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
+            .compact();
+
+    assertThatThrownBy(() -> service.validateAndExtractClaims(unknownIssuerToken))
+        .isInstanceOf(UnauthorizedException.class)
+        .hasMessageContaining("émetteur non autorisé");
+    assertThatThrownBy(() -> service.validateAndExtractClaims(missingIssuerToken))
+        .isInstanceOf(UnauthorizedException.class)
+        .hasMessageContaining("émetteur non autorisé");
+  }
 }

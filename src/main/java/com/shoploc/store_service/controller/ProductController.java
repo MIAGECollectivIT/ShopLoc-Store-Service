@@ -42,14 +42,17 @@ public class ProductController {
           @PathVariable UUID storeUid,
           @RequestParam(defaultValue = "0") int page,
           @RequestParam(defaultValue = "20") int size) {
+    int safePage = Math.max(0, page);
+    int safeSize = Math.min(100, Math.max(1, size));
     List<ProductResponse> all = productService.getProductsByStore(storeUid);
     int total = all.size();
-    int fromIndex = Math.min(page * size, total);
-    int toIndex = Math.min(fromIndex + size, total);
+    int fromIndex = (int) Math.min((long) safePage * safeSize, total);
+    int toIndex = Math.min(fromIndex + safeSize, total);
     List<ProductResponse> content = all.subList(fromIndex, toIndex);
-    int totalPages = size > 0 ? (int) Math.ceil((double) total / size) : 0;
+    int totalPages = (int) Math.ceil((double) total / safeSize);
     return ResponseEntity.ok(
-        com.shoploc.store_service.dto.PageResponse.of(content, page, size, total, totalPages));
+        com.shoploc.store_service.dto.PageResponse.of(
+            content, safePage, safeSize, total, totalPages));
   }
 
   @GetMapping
@@ -77,6 +80,8 @@ public class ProductController {
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(resource.getContentType()))
         .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Content-Security-Policy", "default-src 'none'; sandbox")
         .body(resource.getBytes());
   }
 

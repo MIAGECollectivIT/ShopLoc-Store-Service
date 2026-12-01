@@ -108,7 +108,7 @@ public class ProductService {
 
     String imageUrl = request.getImageUrl();
     if (image != null && !image.isEmpty()) {
-      imageUrl = imageStorageService.uploadProductImage(image);
+      imageUrl = imageStorageService.uploadProductImage(storeUid, image);
       log.info(
           "Image uploadée avec succès pour le produit dans le magasin {} : {}", storeUid, imageUrl);
     }
@@ -173,7 +173,7 @@ public class ProductService {
     }
 
     if (image != null && !image.isEmpty()) {
-      String imageUrl = imageStorageService.uploadProductImage(image);
+      String imageUrl = imageStorageService.uploadProductImage(storeUid, image);
       product.setImageUrl(imageUrl);
     } else if (request.getImageUrl() != null) {
       product.setImageUrl(request.getImageUrl());
@@ -203,7 +203,7 @@ public class ProductService {
             .orElseThrow(() -> new ProductNotFoundException(productUid));
 
     if (product.getImageUrl() != null && !product.getImageUrl().isBlank()) {
-      imageStorageService.deleteImage(product.getImageUrl());
+      imageStorageService.deleteImage(storeUid, product.getImageUrl());
     }
 
     productRepository.delete(product);
@@ -233,14 +233,15 @@ public class ProductService {
             .findByStoreIdAndUid(store.getId(), productUid)
             .orElseThrow(() -> new ProductNotFoundException(productUid));
 
-    if (product.getImageUrl() != null && !product.getImageUrl().isBlank()) {
-      imageStorageService.deleteImage(product.getImageUrl());
-    }
-
-    String newImageUrl = imageStorageService.uploadProductImage(image);
+    String oldImageUrl = product.getImageUrl();
+    String newImageUrl = imageStorageService.uploadProductImage(storeUid, image);
     product.setImageUrl(newImageUrl);
 
     Product saved = productRepository.save(product);
+    if (oldImageUrl != null && !oldImageUrl.isBlank() && !oldImageUrl.equals(newImageUrl)) {
+      imageStorageService.deleteImage(storeUid, oldImageUrl);
+    }
+
     log.info("Photo du produit uid={} mise à jour sur S3 : {}", productUid, newImageUrl);
     return ProductResponse.fromEntity(saved, store.getUid());
   }

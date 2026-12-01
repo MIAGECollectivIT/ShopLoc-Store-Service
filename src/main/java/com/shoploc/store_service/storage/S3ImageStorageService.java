@@ -28,7 +28,7 @@ public class S3ImageStorageService implements ImageStorageService {
   private static final Logger log = LoggerFactory.getLogger(S3ImageStorageService.class);
 
   private static final List<String> ALLOWED_CONTENT_TYPES =
-      Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml");
+      Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif");
 
   private final S3Client s3Client;
   private final String storeBucketName;
@@ -70,15 +70,25 @@ public class S3ImageStorageService implements ImageStorageService {
 
   @Override
   public String uploadStoreImage(MultipartFile file) {
-    return uploadToBucket(file, storeBucketName);
+    return uploadToBucket(null, file, storeBucketName);
+  }
+
+  @Override
+  public String uploadStoreImage(UUID storeUid, MultipartFile file) {
+    return uploadToBucket(storeUid, file, storeBucketName);
   }
 
   @Override
   public String uploadProductImage(MultipartFile file) {
-    return uploadToBucket(file, productsBucketName);
+    return uploadToBucket(null, file, productsBucketName);
   }
 
-  private String uploadToBucket(MultipartFile file, String targetBucket) {
+  @Override
+  public String uploadProductImage(UUID storeUid, MultipartFile file) {
+    return uploadToBucket(storeUid, file, productsBucketName);
+  }
+
+  private String uploadToBucket(UUID storeUid, MultipartFile file, String targetBucket) {
     if (file == null || file.isEmpty()) {
       throw new InvalidFileException("Le fichier image ne peut pas être vide");
     }
@@ -88,11 +98,12 @@ public class S3ImageStorageService implements ImageStorageService {
       throw new InvalidFileException(
           "Format de fichier non supporté ("
               + contentType
-              + "). Formats acceptés : JPEG, PNG, WEBP, GIF, SVG");
+              + "). Formats acceptés : JPEG, PNG, WEBP, GIF");
     }
 
     String extension = extractExtension(file.getOriginalFilename(), contentType);
-    String s3Key = UUID.randomUUID() + extension;
+    String filename = UUID.randomUUID() + extension;
+    String s3Key = storeUid != null ? storeUid + "/" + filename : filename;
 
     try {
       PutObjectRequest putObjectRequest =
@@ -149,12 +160,33 @@ public class S3ImageStorageService implements ImageStorageService {
 
   @Override
   public void deleteImage(String imageUrlOrKey) {
+    deleteImageInternal(null, imageUrlOrKey);
+  }
+
+  @Override
+  public void deleteImage(UUID storeUid, String imageUrlOrKey) {
+    if (storeUid == null) {
+      log.warn("Suppression S3 ignorée : storeUid manquant pour '{}'", imageUrlOrKey);
+      return;
+    }
+    deleteImageInternal(storeUid, imageUrlOrKey);
+  }
+
+  private void deleteImageInternal(UUID requiredStoreUid, String imageUrlOrKey) {
     if (imageUrlOrKey == null || imageUrlOrKey.isBlank()) {
       return;
     }
     try {
       ParsedS3Ref ref = parseS3Ref(imageUrlOrKey);
       if (ref.key().isBlank() || ref.key().contains("..") || !isAllowedBucket(ref.bucket())) {
+        return;
+      }
+      if (requiredStoreUid != null && !ref.key().startsWith(requiredStoreUid + "/")) {
+        log.warn(
+            "Suppression S3 refusée (hors préfixe du commerce {}) : bucket={}, key={}",
+            requiredStoreUid,
+            ref.bucket(),
+            ref.key());
         return;
       }
       DeleteObjectRequest deleteRequest =
@@ -185,7 +217,6 @@ public class S3ImageStorageService implements ImageStorageService {
       case "image/png" -> ".png";
       case "image/webp" -> ".webp";
       case "image/gif" -> ".gif";
-      case "image/svg+xml" -> ".svg";
       default -> ".jpg";
     };
   }
@@ -203,7 +234,6 @@ public class S3ImageStorageService implements ImageStorageService {
     if (lower.endsWith(".png")) return "image/png";
     if (lower.endsWith(".webp")) return "image/webp";
     if (lower.endsWith(".gif")) return "image/gif";
-    if (lower.endsWith(".svg")) return "image/svg+xml";
     return "image/jpeg";
   }
 

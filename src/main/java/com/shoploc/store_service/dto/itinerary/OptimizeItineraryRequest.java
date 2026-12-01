@@ -2,6 +2,7 @@ package com.shoploc.store_service.dto.itinerary;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,7 @@ public record OptimizeItineraryRequest(
             example =
                 "[\"11111111-1111-1111-1111-111111111111\", \"22222222-2222-2222-2222-222222222222\"]")
         @NotEmpty(message = "La liste des boutiques partenaires ne peut pas être vide")
+        @Size(max = 50, message = "Le nombre maximal de boutiques par itinéraire est limité à 50")
         List<UUID> storeUids,
     @Schema(description = "Latitude du point de départ du client", example = "50.62925")
         Double originLatitude,

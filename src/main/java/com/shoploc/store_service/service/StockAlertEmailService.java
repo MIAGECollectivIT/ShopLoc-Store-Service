@@ -12,6 +12,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class StockAlertEmailService {
@@ -159,6 +160,11 @@ public class StockAlertEmailService {
                 + "\" style=\"color:#64748b;text-decoration:underline;\">Se désabonner des alertes stock</a>"
             : "";
 
+    String escapedStoreName = storeName != null ? HtmlUtils.htmlEscape(storeName) : "";
+    String escapedProductName = productName != null ? HtmlUtils.htmlEscape(productName) : "";
+    String escapedProductRef =
+        productReference != null ? HtmlUtils.htmlEscape(productReference) : "";
+
     return """
         <!DOCTYPE html>
         <html lang="fr">
@@ -233,12 +239,12 @@ public class StockAlertEmailService {
             isOutOfStock ? "#fef2f2" : "#fffbeb",
             isOutOfStock ? "#fecaca" : "#fde68a",
             alertHeaderColor,
-            storeName,
+            escapedStoreName,
             statusTitle,
             statusDescription,
-            storeName,
-            productName,
-            productReference,
+            escapedStoreName,
+            escapedProductName,
+            escapedProductRef,
             alertHeaderColor,
             currentStock,
             alertThreshold,

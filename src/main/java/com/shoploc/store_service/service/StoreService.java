@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -101,7 +102,11 @@ public class StoreService {
         .orElseThrow(() -> new StoreImageNotFoundException(storeUid));
   }
 
-  @CacheEvict(value = "stores", allEntries = true)
+  @Caching(
+      evict = {
+        @CacheEvict(value = "stores", allEntries = true),
+        @CacheEvict(value = "products", key = "#storeUid")
+      })
   @Transactional
   public Store revokeStore(UUID storeUid, String adminIdentifier) {
     Store store = findStoreByUidOrThrow(storeUid);
@@ -129,7 +134,11 @@ public class StoreService {
     return savedStore;
   }
 
-  @CacheEvict(value = "stores", allEntries = true)
+  @Caching(
+      evict = {
+        @CacheEvict(value = "stores", allEntries = true),
+        @CacheEvict(value = "products", key = "#storeUid")
+      })
   @Transactional
   public Store reactivateStore(UUID storeUid, StoreReactivateRequest request) {
     Store store = findStoreByUidOrThrow(storeUid);
@@ -186,9 +195,12 @@ public class StoreService {
     }
 
     Store storeToSave = request.toEntity();
+    if (storeToSave.getUid() == null) {
+      storeToSave.setUid(UUID.randomUUID());
+    }
 
     if (image != null && !image.isEmpty()) {
-      String imageUrl = imageStorageService.uploadStoreImage(image);
+      String imageUrl = imageStorageService.uploadStoreImage(storeToSave.getUid(), image);
       storeToSave.setUrl(imageUrl);
     }
 
@@ -281,9 +293,6 @@ public class StoreService {
     if (request.getOpeningHours() != null) {
       store.setOpeningHours(request.getOpeningHours().trim());
     }
-    if (request.getOwnerUid() != null && "ADMIN".equalsIgnoreCase(userRole)) {
-      store.setOwnerUid(request.getOwnerUid());
-    }
     if (Boolean.TRUE.equals(request.getClearAbsence())) {
       store.clearAbsences();
     } else if (request.getAbsences() != null) {
@@ -363,6 +372,7 @@ public class StoreService {
     }
   }
 
+  @CacheEvict(value = "stores", allEntries = true)
   @Transactional
   public Store addStoreAbsence(
       UUID storeUid, StoreAbsenceRequest request, UUID authenticatedUserId, String userRole) {
@@ -394,6 +404,7 @@ public class StoreService {
     return storeRepository.save(store);
   }
 
+  @CacheEvict(value = "stores", allEntries = true)
   @Transactional
   public Store updateStoreAbsence(
       UUID storeUid,
@@ -436,6 +447,7 @@ public class StoreService {
     return storeRepository.save(store);
   }
 
+  @CacheEvict(value = "stores", allEntries = true)
   @Transactional
   public Store deleteStoreAbsenceByUid(
       UUID storeUid, UUID absenceUid, UUID authenticatedUserId, String userRole) {
@@ -457,6 +469,7 @@ public class StoreService {
     return storeRepository.save(store);
   }
 
+  @CacheEvict(value = "stores", allEntries = true)
   @Transactional
   public Store clearStoreAbsence(UUID storeUid, UUID authenticatedUserId, String userRole) {
     Store store = findStoreByUidOrThrow(storeUid);
@@ -468,6 +481,8 @@ public class StoreService {
     return storeRepository.save(store);
   }
 
+  @CacheEvict(value = "stores", allEntries = true)
+  @Transactional
   public Store updateStoreImage(
       UUID storeUid, MultipartFile image, UUID authenticatedUserId, String userRole) {
     Store store = findStoreByUidOrThrow(storeUid);
@@ -481,14 +496,16 @@ public class StoreService {
       throw new IllegalArgumentException("Le fichier image est obligatoire");
     }
 
-    if (store.getUrl() != null && !store.getUrl().isBlank()) {
-      imageStorageService.deleteImage(store.getUrl());
-    }
-
-    String imageUrl = imageStorageService.uploadStoreImage(image);
+    String oldImageUrl = store.getUrl();
+    String imageUrl = imageStorageService.uploadStoreImage(storeUid, image);
     store.setUrl(imageUrl);
 
-    return storeRepository.save(store);
+    Store savedStore = storeRepository.save(store);
+    if (oldImageUrl != null && !oldImageUrl.isBlank() && !oldImageUrl.equals(imageUrl)) {
+      imageStorageService.deleteImage(storeUid, oldImageUrl);
+    }
+
+    return savedStore;
   }
 
   private Store findStoreByUidOrThrow(UUID storeUid) {

@@ -23,6 +23,18 @@ public interface UserClient {
   Optional<String> getUserEmail(UUID userId);
 
   /**
+   * Retrieves the email address and stock alert consent of a user by their UUID identifier.
+   *
+   * @param userId the UUID identifier of the user
+   * @return Optional containing contact details if found, empty otherwise
+   */
+  default Optional<UserAlertContact> getUserAlertContact(UUID userId) {
+    return getUserEmail(userId).map(email -> new UserAlertContact(email, true));
+  }
+
+  record UserAlertContact(String email, boolean stockAlertsEnabled) {}
+
+  /**
    * Notifies the Users Service to link an existing user to a newly created store.
    *
    * @param userId the UUID identifier of the user

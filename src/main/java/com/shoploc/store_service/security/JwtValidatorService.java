@@ -36,6 +36,9 @@ public class JwtValidatorService {
   @Value("${application.security.jwt.issuer:}")
   private String expectedIssuer;
 
+  @Value("${application.security.jwt.allowed-issuers:}")
+  private String allowedIssuersRaw;
+
   @Value("${services.users.url:http://users-service:8080}")
   private String usersServiceUrl;
 
@@ -127,14 +130,12 @@ public class JwtValidatorService {
 
     Claims claims;
     try {
-      var parserBuilder = Jwts.parser().verifyWith(key);
-      if (expectedIssuer != null && !expectedIssuer.isBlank()) {
-        parserBuilder.requireIssuer(expectedIssuer.trim());
-      }
-      claims = parserBuilder.build().parseSignedClaims(token).getPayload();
+      claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
     } catch (JwtException | IllegalArgumentException ex) {
       throw new UnauthorizedException("Jeton JWT invalide ou expiré : " + ex.getMessage(), ex);
     }
+
+    validateIssuer(claims);
 
     // Token revocation check
     String jti = claims.getId();
@@ -143,6 +144,34 @@ public class JwtValidatorService {
     }
 
     return claims;
+  }
+
+  private void validateIssuer(Claims claims) {
+    Set<String> allowedIssuers = resolveAllowedIssuers();
+    if (allowedIssuers.isEmpty()) {
+      return;
+    }
+    String tokenIssuer = claims.getIssuer();
+    if (tokenIssuer == null || !allowedIssuers.contains(tokenIssuer.trim())) {
+      throw new UnauthorizedException(
+          "Jeton JWT invalide ou expiré : émetteur non autorisé (" + tokenIssuer + ").");
+    }
+  }
+
+  private Set<String> resolveAllowedIssuers() {
+    Set<String> issuers = new HashSet<>();
+    if (expectedIssuer != null && !expectedIssuer.isBlank()) {
+      issuers.add(expectedIssuer.trim());
+    }
+    if (allowedIssuersRaw != null && !allowedIssuersRaw.isBlank()) {
+      for (String raw : allowedIssuersRaw.split(",")) {
+        String trimmed = raw.trim();
+        if (!trimmed.isEmpty()) {
+          issuers.add(trimmed);
+        }
+      }
+    }
+    return issuers;
   }
 
   private boolean isJtiRevoked(String jti) {

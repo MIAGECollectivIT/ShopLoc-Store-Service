@@ -77,9 +77,7 @@ public class StoreOfferController {
   @RequiresRole({"MERCHANT", "ADMIN"})
   @Operation(summary = "Supprime une offre promotionnelle")
   public ResponseEntity<Void> deleteOffer(
-      @PathVariable UUID storeUid,
-      @PathVariable UUID offerUid,
-      HttpServletRequest servletRequest) {
+      @PathVariable UUID storeUid, @PathVariable UUID offerUid, HttpServletRequest servletRequest) {
     UUID callerId = extractAuthenticatedUserId(servletRequest);
     String callerRole = extractAuthenticatedUserRole(servletRequest);
     storeOfferService.deleteOffer(storeUid, offerUid, callerId, callerRole);
@@ -110,4 +108,3 @@ public class StoreOfferController {
         : null;
   }
 }
-

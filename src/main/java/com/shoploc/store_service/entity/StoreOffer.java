@@ -107,4 +107,3 @@ public class StoreOffer {
     updatedAt = Instant.now();
   }
 }
-

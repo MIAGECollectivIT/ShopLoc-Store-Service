@@ -6,4 +6,3 @@ public enum OfferType {
   FIXED_DISCOUNT,
   FREE_PRODUCT
 }
-

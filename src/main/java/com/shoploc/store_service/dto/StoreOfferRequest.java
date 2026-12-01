@@ -26,4 +26,3 @@ public record StoreOfferRequest(
     Boolean active,
     Instant startsAt,
     Instant endsAt) {}
-

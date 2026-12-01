@@ -57,7 +57,8 @@ class StoreOfferServiceTest {
   }
 
   @Test
-  @DisplayName("getOffersForStore(includeInactive=false) filters out expired offers and enriches free product")
+  @DisplayName(
+      "getOffersForStore(includeInactive=false) filters out expired offers and enriches free product")
   void getOffersForStoreFiltersScheduleAndEnrichesFreeProduct() {
     UUID freeProductUid = UUID.randomUUID();
     Instant now = Instant.now();
@@ -118,8 +119,7 @@ class StoreOfferServiceTest {
 
     assertThatThrownBy(
             () ->
-                storeOfferService.getOffersForStore(
-                    storeUid, true, UUID.randomUUID(), "MERCHANT"))
+                storeOfferService.getOffersForStore(storeUid, true, UUID.randomUUID(), "MERCHANT"))
         .isInstanceOf(AccessDeniedException.class);
   }
 
@@ -181,8 +181,7 @@ class StoreOfferServiceTest {
 
     when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(store));
 
-    assertThatThrownBy(
-            () -> storeOfferService.createOffer(storeUid, request, ownerUid, "MERCHANT"))
+    assertThatThrownBy(() -> storeOfferService.createOffer(storeUid, request, ownerUid, "MERCHANT"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("100 %");
   }
@@ -213,8 +212,7 @@ class StoreOfferServiceTest {
     when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(store));
     when(productRepository.findByUid(otherProductUid)).thenReturn(Optional.of(foreignProduct));
 
-    assertThatThrownBy(
-            () -> storeOfferService.createOffer(storeUid, request, ownerUid, "MERCHANT"))
+    assertThatThrownBy(() -> storeOfferService.createOffer(storeUid, request, ownerUid, "MERCHANT"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("même commerce");
   }
@@ -265,4 +263,3 @@ class StoreOfferServiceTest {
     verify(storeOfferRepository).delete(existing);
   }
 }
-

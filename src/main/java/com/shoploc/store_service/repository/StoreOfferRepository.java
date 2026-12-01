@@ -16,4 +16,3 @@ public interface StoreOfferRepository extends JpaRepository<StoreOffer, Long> {
 
   Optional<StoreOffer> findByUidAndStoreUid(UUID uid, UUID storeUid);
 }
-

@@ -55,4 +55,3 @@ public record StoreOfferResponse(
         offer.getUpdatedAt());
   }
 }
-

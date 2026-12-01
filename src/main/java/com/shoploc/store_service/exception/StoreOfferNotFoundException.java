@@ -10,4 +10,3 @@ public class StoreOfferNotFoundException extends RuntimeException {
     super("Offre introuvable pour ce commerce : " + offerUid);
   }
 }
-

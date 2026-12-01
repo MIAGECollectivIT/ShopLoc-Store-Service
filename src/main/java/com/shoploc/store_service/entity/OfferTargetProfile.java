@@ -5,4 +5,3 @@ public enum OfferTargetProfile {
   ALL,
   VFP_ONLY
 }
-

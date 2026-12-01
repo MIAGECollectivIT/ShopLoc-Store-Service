@@ -153,7 +153,8 @@ public class StoreOfferService {
     if (request.startsAt() != null
         && request.endsAt() != null
         && request.endsAt().isBefore(request.startsAt())) {
-      throw new IllegalArgumentException("La date de fin doit être postérieure à la date de début.");
+      throw new IllegalArgumentException(
+          "La date de fin doit être postérieure à la date de début.");
     }
     if (request.offerType() == OfferType.FREE_PRODUCT) {
       if (request.freeProductUid() == null) {
@@ -165,12 +166,12 @@ public class StoreOfferService {
               .findByUid(request.freeProductUid())
               .orElseThrow(() -> new ProductNotFoundException(request.freeProductUid().toString()));
       if (!store.getId().equals(product.getStoreId())) {
-        throw new IllegalArgumentException(
-            "Le produit offert doit appartenir au même commerce.");
+        throw new IllegalArgumentException("Le produit offert doit appartenir au même commerce.");
       }
       return;
     }
-    if (request.discountValue() == null || request.discountValue().compareTo(BigDecimal.ZERO) <= 0) {
+    if (request.discountValue() == null
+        || request.discountValue().compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("La valeur de la remise doit être strictement positive.");
     }
     if (request.offerType() == OfferType.PERCENTAGE_DISCOUNT
@@ -230,4 +231,3 @@ public class StoreOfferService {
     return value.trim();
   }
 }
-

@@ -201,26 +201,28 @@ public class StockAlertEmailService {
               </div>
 
               <div class="details-box">
-                <div class="detail-row">
-                  <span class="detail-label">Établissement</span>
-                  <span class="detail-value">%s</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">Produit</span>
-                  <span class="detail-value">%s</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">Référence article</span>
-                  <span class="detail-value" style="font-family: monospace;">%s</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">Stock restant</span>
-                  <span class="detail-value" style="color: %s; font-size: 15px;"><strong>%d unité(s)</strong></span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">Seuil d'alerte paramétré</span>
-                  <span class="detail-value">%d unité(s)</span>
-                </div>
+                <table role="presentation" style="width: 100%%; border-collapse: collapse;">
+                  <tr style="border-bottom: 1px dashed #cbd5e1;">
+                    <td class="detail-label" style="padding: 8px 12px 8px 0; text-align: left;">Établissement : </td>
+                    <td class="detail-value" style="padding: 8px 0; text-align: right;">%s</td>
+                  </tr>
+                  <tr style="border-bottom: 1px dashed #cbd5e1;">
+                    <td class="detail-label" style="padding: 8px 12px 8px 0; text-align: left;">Produit : </td>
+                    <td class="detail-value" style="padding: 8px 0; text-align: right;">%s</td>
+                  </tr>
+                  <tr style="border-bottom: 1px dashed #cbd5e1;">
+                    <td class="detail-label" style="padding: 8px 12px 8px 0; text-align: left;">Référence article : </td>
+                    <td class="detail-value" style="padding: 8px 0; text-align: right; font-family: monospace;">%s</td>
+                  </tr>
+                  <tr style="border-bottom: 1px dashed #cbd5e1;">
+                    <td class="detail-label" style="padding: 8px 12px 8px 0; text-align: left;">Stock restant : </td>
+                    <td class="detail-value" style="padding: 8px 0; text-align: right; color: %s; font-size: 15px;"><strong>%d unité(s)</strong></td>
+                  </tr>
+                  <tr>
+                    <td class="detail-label" style="padding: 8px 12px 8px 0; text-align: left;">Seuil d'alerte paramétré : </td>
+                    <td class="detail-value" style="padding: 8px 0; text-align: right;">%d unité(s)</td>
+                  </tr>
+                </table>
               </div>
 
               <p style="font-size: 13px; color: #475569; line-height: 1.5;">

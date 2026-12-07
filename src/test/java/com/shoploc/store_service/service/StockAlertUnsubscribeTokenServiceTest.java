@@ -24,10 +24,6 @@ class StockAlertUnsubscribeTokenServiceTest {
 
     String url = service.buildUnsubscribeUrl(userId);
     assertThat(url)
-        .isEqualTo(
-            "https://dev.shop-loc.fr/v1/users/stock-alerts/unsubscribe?userId="
-                + userId
-                + "&token="
-                + token);
+        .isEqualTo("https://dev.shop-loc.fr/stock-alerts/unsubscribe/" + userId + "#" + token);
   }
 }

@@ -55,11 +55,7 @@ public class StockAlertUnsubscribeTokenService {
   }
 
   public String buildUnsubscribeUrl(UUID userId) {
-    return publicBaseUrl
-        + "/v1/users/stock-alerts/unsubscribe?userId="
-        + userId
-        + "&token="
-        + generateToken(userId);
+    return publicBaseUrl + "/stock-alerts/unsubscribe/" + userId + "#" + generateToken(userId);
   }
 
   public String getPublicBaseUrl() {

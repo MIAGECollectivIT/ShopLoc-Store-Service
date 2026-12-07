@@ -9,6 +9,7 @@ import com.shoploc.store_service.entity.Store;
 import com.shoploc.store_service.entity.StoreOffer;
 import com.shoploc.store_service.exception.AccessDeniedException;
 import com.shoploc.store_service.exception.ProductNotFoundException;
+import com.shoploc.store_service.exception.RevokedStoreException;
 import com.shoploc.store_service.exception.StoreNotFoundException;
 import com.shoploc.store_service.exception.StoreOfferNotFoundException;
 import com.shoploc.store_service.repository.ProductRepository;
@@ -45,6 +46,8 @@ public class StoreOfferService {
     Store store = findStoreOrThrow(storeUid);
     if (includeInactive) {
       validateOwnership(store, callerId, callerRole);
+    } else if (store.isRevoked()) {
+      return List.of();
     }
     List<StoreOffer> offers =
         includeInactive
@@ -62,6 +65,9 @@ public class StoreOfferService {
   public StoreOfferResponse createOffer(
       UUID storeUid, StoreOfferRequest request, UUID callerId, String callerRole) {
     Store store = findStoreOrThrow(storeUid);
+    if (store.isRevoked()) {
+      throw new RevokedStoreException(storeUid.toString());
+    }
     validateOwnership(store, callerId, callerRole);
     validateRequest(request, store);
 
@@ -94,6 +100,9 @@ public class StoreOfferService {
   public StoreOfferResponse updateOffer(
       UUID storeUid, UUID offerUid, StoreOfferRequest request, UUID callerId, String callerRole) {
     Store store = findStoreOrThrow(storeUid);
+    if (store.isRevoked()) {
+      throw new RevokedStoreException(storeUid.toString());
+    }
     validateOwnership(store, callerId, callerRole);
     validateRequest(request, store);
 
@@ -123,6 +132,9 @@ public class StoreOfferService {
   @Transactional
   public void deleteOffer(UUID storeUid, UUID offerUid, UUID callerId, String callerRole) {
     Store store = findStoreOrThrow(storeUid);
+    if (store.isRevoked()) {
+      throw new RevokedStoreException(storeUid.toString());
+    }
     validateOwnership(store, callerId, callerRole);
     StoreOffer offer = findOfferOrThrow(storeUid, offerUid);
     storeOfferRepository.delete(offer);

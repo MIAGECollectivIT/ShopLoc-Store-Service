@@ -262,4 +262,42 @@ class StoreOfferServiceTest {
 
     verify(storeOfferRepository).delete(existing);
   }
+
+  @Test
+  @DisplayName("getOffersForStore returns empty list publicly when store is REVOKED")
+  void getOffersForRevokedStoreReturnsEmptyPublicly() {
+    store.setStatus(com.shoploc.store_service.entity.StoreStatus.REVOKED);
+    when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(store));
+
+    List<StoreOfferResponse> result =
+        storeOfferService.getOffersForStore(storeUid, false, null, null);
+
+    assertThat(result).isEmpty();
+    org.mockito.Mockito.verifyNoInteractions(storeOfferRepository);
+  }
+
+  @Test
+  @DisplayName("createOffer throws RevokedStoreException when store is REVOKED")
+  void createOfferOnRevokedStoreThrows() {
+    store.setStatus(com.shoploc.store_service.entity.StoreStatus.REVOKED);
+    when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(store));
+
+    StoreOfferRequest request =
+        new StoreOfferRequest(
+            "Promo",
+            null,
+            OfferType.FIXED_DISCOUNT,
+            new BigDecimal("5.00"),
+            null,
+            null,
+            null,
+            null,
+            OfferTargetProfile.ALL,
+            true,
+            null,
+            null);
+
+    assertThatThrownBy(() -> storeOfferService.createOffer(storeUid, request, ownerUid, "MERCHANT"))
+        .isInstanceOf(com.shoploc.store_service.exception.RevokedStoreException.class);
+  }
 }

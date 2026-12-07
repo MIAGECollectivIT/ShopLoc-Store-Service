@@ -966,7 +966,7 @@ class StoreControllerTest {
 
   @Test
   @DisplayName(
-      "GET /v1/stores - Should exclude revoked stores by default, but include them with includeRevoked=true")
+      "GET /v1/stores - Should exclude revoked stores publicly, reject public includeRevoked=true, and allow ADMIN")
   void shouldFilterRevokedStoresFromPublicListing() {
     storeRepository.save(
         new Store(
@@ -993,10 +993,93 @@ class StoreControllerTest {
     assertThat(defaultList).extracting(StoreResponse::getName).contains("Actif Store");
     assertThat(defaultList).extracting(StoreResponse::getName).doesNotContain("Revoked Store");
 
-    List<StoreResponse> fullList = storeController.getAllStores(null, true);
+    assertThatThrownBy(() -> storeController.getAllStores(null, true))
+        .isInstanceOf(com.shoploc.store_service.exception.AccessDeniedException.class);
+
+    MockHttpServletRequest adminRequest = new MockHttpServletRequest();
+    adminRequest.setAttribute(RoleInterceptor.ATTR_USER_ROLE, "ADMIN");
+    List<StoreResponse> fullList = storeController.getAllStores(null, true, adminRequest);
     assertThat(fullList)
         .extracting(StoreResponse::getName)
         .contains("Actif Store", "Revoked Store");
+  }
+
+  @Test
+  @DisplayName(
+      "SECURITY - GET /v1/stores?userId={uid} - Should exclude REVOKED stores for public callers")
+  void shouldExcludeRevokedStoresFromPublicFilterByUserId() {
+    UUID ownerUid = UUID.randomUUID();
+    storeRepository.save(
+        new Store(
+            "Boutique Active Partenaire",
+            "1 rue Active",
+            "https://img.com/actif.jpg",
+            "Mode",
+            "FR7630006000011234567890189",
+            ownerUid));
+
+    Store revokedStore =
+        storeRepository.save(
+            new Store(
+                "Boutique Revoquee Partenaire",
+                "2 rue Revoquee",
+                "https://img.com/revoked.jpg",
+                "Mode",
+                "REVOKED",
+                ownerUid));
+    revokedStore.setStatus(StoreStatus.REVOKED);
+    storeRepository.save(revokedStore);
+
+    List<StoreResponse> publicStores = storeController.getAllStores(ownerUid);
+    assertThat(publicStores)
+        .extracting(StoreResponse::getName)
+        .containsExactly("Boutique Active Partenaire");
+
+    assertThatThrownBy(() -> storeController.getAllStores(ownerUid, true))
+        .isInstanceOf(com.shoploc.store_service.exception.AccessDeniedException.class);
+
+    MockHttpServletRequest adminRequest = new MockHttpServletRequest();
+    adminRequest.setAttribute(RoleInterceptor.ATTR_USER_ROLE, "ADMIN");
+    List<StoreResponse> adminStores = storeController.getAllStores(ownerUid, true, adminRequest);
+    assertThat(adminStores)
+        .extracting(StoreResponse::getName)
+        .containsExactlyInAnyOrder("Boutique Active Partenaire", "Boutique Revoquee Partenaire");
+  }
+
+  @Test
+  @DisplayName(
+      "SECURITY - GET /v1/stores/{storeUid}/absences - Should hide absences of REVOKED store from public callers")
+  void shouldHideAbsencesOfRevokedStoreFromPublicCallers() {
+    UUID ownerUid = UUID.randomUUID();
+    Store store =
+        storeRepository.save(
+            new Store(
+                "Commerce Revoque Absences",
+                "75 rue Absence",
+                "https://cdn.shoploc.fr/img.jpg",
+                "Coiffure",
+                "FR7630006000011234567890189",
+                ownerUid));
+
+    MockHttpServletRequest merchantRequest = new MockHttpServletRequest();
+    merchantRequest.setAttribute(RoleInterceptor.ATTR_USER_ROLE, "MERCHANT");
+    merchantRequest.setAttribute(RoleInterceptor.ATTR_USER_ID, ownerUid);
+
+    storeController.addStoreAbsence(
+        store.getUid(),
+        new StoreAbsenceRequest(
+            Instant.parse("2026-07-10T00:00:00Z"),
+            Instant.parse("2026-07-20T00:00:00Z"),
+            "Conges prives"),
+        merchantRequest);
+
+    store.setStatus(StoreStatus.REVOKED);
+    storeRepository.save(store);
+
+    ResponseEntity<List<StoreAbsenceResponse>> publicResp =
+        storeController.getStoreAbsences(store.getUid());
+    assertThat(publicResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(publicResp.getBody()).isEmpty();
   }
 
   @Test

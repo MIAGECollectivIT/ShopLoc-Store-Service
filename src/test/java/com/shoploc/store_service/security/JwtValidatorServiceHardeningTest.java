@@ -88,16 +88,29 @@ class JwtValidatorServiceHardeningTest {
 
     for (String issuer :
         new String[] {"shoploc-auth-service", "shoploc-sales-service", "shoploc-loyalty-service"}) {
+      String role = "shoploc-auth-service".equals(issuer) ? "CLIENT" : "SERVICE";
       String token =
           Jwts.builder()
               .subject("svc")
               .issuer(issuer)
+              .claim("role", role)
               .expiration(new Date(System.currentTimeMillis() + 60_000))
               .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
               .compact();
 
       assertThat(service.validateAndExtractClaims(token).getIssuer()).isEqualTo(issuer);
     }
+
+    String escalatedServiceToken =
+        Jwts.builder()
+            .subject("svc")
+            .issuer("shoploc-sales-service")
+            .claim("role", "ADMIN")
+            .expiration(new Date(System.currentTimeMillis() + 60_000))
+            .signWith(keyPair.getPrivate(), Jwts.SIG.RS256)
+            .compact();
+    assertThatThrownBy(() -> service.validateAndExtractClaims(escalatedServiceToken))
+        .isInstanceOf(UnauthorizedException.class);
   }
 
   @Test

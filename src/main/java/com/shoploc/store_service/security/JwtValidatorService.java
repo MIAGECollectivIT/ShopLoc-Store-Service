@@ -156,6 +156,20 @@ public class JwtValidatorService {
       throw new UnauthorizedException(
           "Jeton JWT invalide ou expiré : émetteur non autorisé (" + tokenIssuer + ").");
     }
+    String primaryIssuer =
+        (expectedIssuer != null && !expectedIssuer.isBlank())
+            ? expectedIssuer.trim()
+            : "shoploc-auth-service";
+    if (!primaryIssuer.equals(tokenIssuer.trim())) {
+      String role = claims.get("role", String.class);
+      if (role == null) {
+        role = claims.get("userRole", String.class);
+      }
+      if (!"SERVICE".equalsIgnoreCase(role != null ? role.trim() : "")) {
+        throw new UnauthorizedException(
+            "Jeton JWT invalide : émetteur technique limité au rôle SERVICE.");
+      }
+    }
   }
 
   private Set<String> resolveAllowedIssuers() {

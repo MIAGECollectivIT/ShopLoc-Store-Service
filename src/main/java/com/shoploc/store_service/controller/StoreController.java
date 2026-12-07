@@ -74,9 +74,17 @@ public class StoreController {
       @RequestParam(required = false) UUID userId,
       @RequestParam(required = false, defaultValue = "false") boolean includeRevoked,
       HttpServletRequest servletRequest) {
+    if (includeRevoked && !canAccessRevokedStores(userId, servletRequest)) {
+      throw new AccessDeniedException(
+          "Accès refusé : la consultation des commerces révoqués est réservée aux administrateurs");
+    }
+
     List<Store> stores;
     if (userId != null) {
-      stores = storeService.getStoresByOwnerUid(userId);
+      stores =
+          includeRevoked
+              ? storeService.getStoresByOwnerUid(userId)
+              : storeService.getActiveStoresByOwnerUid(userId);
     } else if (includeRevoked) {
       stores = storeService.getAllStores(true);
     } else {
@@ -260,16 +268,24 @@ public class StoreController {
 
   @GetMapping("/{storeUid}/absences")
   @Operation(summary = "Consulter la liste des absences d'un commerce (SLE-54)")
-  public ResponseEntity<List<StoreAbsenceResponse>> getStoreAbsences(@PathVariable UUID storeUid) {
+  public ResponseEntity<List<StoreAbsenceResponse>> getStoreAbsences(
+      @PathVariable UUID storeUid, HttpServletRequest servletRequest) {
     Store store =
         storeService
             .getStoreByUid(storeUid)
             .orElseThrow(() -> new StoreNotFoundException(storeUid));
+    if (store.isRevoked() && !canAccessRevokedStores(store.getOwnerUid(), servletRequest)) {
+      return ResponseEntity.ok(List.of());
+    }
     List<StoreAbsenceResponse> responses =
         store.getAbsences().stream()
             .map(StoreAbsenceResponse::fromEntity)
             .collect(Collectors.toList());
     return ResponseEntity.ok(responses);
+  }
+
+  public ResponseEntity<List<StoreAbsenceResponse>> getStoreAbsences(UUID storeUid) {
+    return getStoreAbsences(storeUid, null);
   }
 
   @PostMapping("/{storeUid}/absences")
@@ -357,6 +373,18 @@ public class StoreController {
       @PathVariable UUID storeUid, @Valid @RequestBody StoreReactivateRequest request) {
     Store reactivatedStore = storeService.reactivateStore(storeUid, request);
     return ResponseEntity.ok(StoreResponse.fromEntity(reactivatedStore, true, true));
+  }
+
+  private boolean canAccessRevokedStores(UUID targetOwnerUid, HttpServletRequest servletRequest) {
+    String userRole = extractAuthenticatedUserRole(servletRequest);
+    if ("ADMIN".equalsIgnoreCase(userRole) || "SERVICE".equalsIgnoreCase(userRole)) {
+      return true;
+    }
+    if (targetOwnerUid != null && "MERCHANT".equalsIgnoreCase(userRole)) {
+      UUID authenticatedUserId = extractAuthenticatedUserId(servletRequest);
+      return authenticatedUserId != null && targetOwnerUid.equals(authenticatedUserId);
+    }
+    return false;
   }
 
   private StoreResponse toStoreResponse(Store store, HttpServletRequest servletRequest) {

@@ -42,30 +42,74 @@ public class StoreController {
 
   @GetMapping("/page")
   @Operation(
-      summary = "Récupère les commerces paginés (accès public - filtré sur actifs par défaut)")
+      summary =
+          "Récupère les commerces paginés avec filtres et tri (accès public - filtré sur actifs par défaut)")
   public ResponseEntity<com.shoploc.store_service.dto.PageResponse<StoreResponse>>
       getStoresPaginated(
           @RequestParam(required = false) UUID userId,
           @RequestParam(required = false, defaultValue = "false") boolean includeRevoked,
+          @RequestParam(name = "name", required = false) String name,
+          @RequestParam(name = "query", required = false) String query,
+          @RequestParam(name = "q", required = false) String q,
+          @RequestParam(name = "category", required = false) List<String> category,
+          @RequestParam(name = "categories", required = false) List<String> categories,
+          @RequestParam(name = "sort", required = false, defaultValue = "default") String sort,
           @RequestParam(defaultValue = "0") int page,
           @RequestParam(defaultValue = "20") int size,
           HttpServletRequest servletRequest) {
-    int safePage = Math.max(0, page);
-    int safeSize = Math.min(100, Math.max(1, size));
-    List<StoreResponse> all = getAllStores(userId, includeRevoked, servletRequest);
-    int total = all.size();
-    int fromIndex = (int) Math.min((long) safePage * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
-    List<StoreResponse> content = all.subList(fromIndex, toIndex);
-    int totalPages = (int) Math.ceil((double) total / safeSize);
+    if (includeRevoked && !canAccessRevokedStores(userId, servletRequest)) {
+      throw new AccessDeniedException(
+          "Accès refusé : la consultation des commerces révoqués est réservée aux administrateurs");
+    }
+
+    String effectiveQuery = resolveSearchQuery(name, query, q);
+    List<String> combinedCategories = combineCategories(category, categories);
+    org.springframework.data.domain.Page<Store> storePage =
+        storeService.getStoresPage(
+            userId, includeRevoked, effectiveQuery, combinedCategories, sort, page, size);
+    List<StoreResponse> content =
+        storePage.getContent().stream()
+            .map(store -> toStoreResponse(store, servletRequest))
+            .toList();
     return ResponseEntity.ok(
         com.shoploc.store_service.dto.PageResponse.of(
-            content, safePage, safeSize, total, totalPages));
+            content,
+            storePage.getNumber(),
+            storePage.getSize(),
+            storePage.getTotalElements(),
+            storePage.getTotalPages()));
+  }
+
+  public ResponseEntity<com.shoploc.store_service.dto.PageResponse<StoreResponse>>
+      getStoresPaginated(
+          UUID userId,
+          boolean includeRevoked,
+          int page,
+          int size,
+          HttpServletRequest servletRequest) {
+    return getStoresPaginated(
+        userId,
+        includeRevoked,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "default",
+        page,
+        size,
+        servletRequest);
   }
 
   public ResponseEntity<com.shoploc.store_service.dto.PageResponse<StoreResponse>>
       getStoresPaginated(UUID userId, boolean includeRevoked, int page, int size) {
     return getStoresPaginated(userId, includeRevoked, page, size, null);
+  }
+
+  @GetMapping("/categories")
+  @Operation(summary = "Récupère la liste triée des catégories distinctes des commerces actifs")
+  public ResponseEntity<List<String>> getActiveStoreCategories() {
+    return ResponseEntity.ok(storeService.getActiveCategories());
   }
 
   @GetMapping

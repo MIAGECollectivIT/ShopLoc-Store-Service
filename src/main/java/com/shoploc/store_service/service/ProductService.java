@@ -1,6 +1,8 @@
 package com.shoploc.store_service.service;
 
 import com.shoploc.store_service.client.UserClient;
+import com.shoploc.store_service.dto.GlobalProductResponse;
+import com.shoploc.store_service.dto.PageResponse;
 import com.shoploc.store_service.dto.ProductCreateRequest;
 import com.shoploc.store_service.dto.ProductResponse;
 import com.shoploc.store_service.dto.ProductUpdateRequest;
@@ -20,12 +22,16 @@ import com.shoploc.store_service.repository.StoreRepository;
 import com.shoploc.store_service.storage.ImageResource;
 import com.shoploc.store_service.storage.ImageStorageService;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -72,6 +78,31 @@ public class ProductService {
     return productRepository.findByStoreId(store.getId()).stream()
         .map(product -> ProductResponse.fromEntity(product, store.getUid()))
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<GlobalProductResponse> getGlobalCatalogPage(
+      UUID storeUid, String query, boolean inStockOnly, String sort, int page, int size) {
+    int safePage = Math.max(0, page);
+    int safeSize = Math.min(100, Math.max(1, size));
+    String pattern =
+        (query != null && !query.isBlank())
+            ? "%" + query.trim().toLowerCase(Locale.ROOT) + "%"
+            : null;
+    PageRequest pageable = PageRequest.of(safePage, safeSize, resolveProductSort(sort));
+    Page<GlobalProductResponse> resultPage =
+        productRepository.findGlobalCatalogPage(storeUid, inStockOnly, pattern, pageable);
+    return PageResponse.fromPage(resultPage);
+  }
+
+  private Sort resolveProductSort(String sort) {
+    String normalized = sort != null ? sort.trim().toLowerCase(Locale.ROOT) : "default";
+    return switch (normalized) {
+      case "price-asc" -> Sort.by(Sort.Order.asc("price"), Sort.Order.asc("id"));
+      case "price-desc" -> Sort.by(Sort.Order.desc("price"), Sort.Order.asc("id"));
+      case "name" -> Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
+      default -> Sort.by(Sort.Order.asc("id"));
+    };
   }
 
   @Transactional(readOnly = true)

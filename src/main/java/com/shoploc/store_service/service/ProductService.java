@@ -348,28 +348,32 @@ public class ProductService {
 
   private void triggerStockAlert(
       Store store, Product product, int targetStock, int alertThreshold) {
-    if (stockAlertEmailService == null) {
+    if (stockAlertEmailService == null || userClient == null || store.getOwnerUid() == null) {
       return;
     }
-    String merchantEmail = null;
-    if (userClient != null && store.getOwnerUid() != null) {
-      merchantEmail = userClient.getUserEmail(store.getOwnerUid()).orElse(null);
-    }
-    if (merchantEmail != null && !merchantEmail.isBlank()) {
-      stockAlertEmailService.sendStockAlertAsync(
-          merchantEmail,
-          store.getName(),
-          product.getName(),
-          product.getReference(),
-          targetStock,
-          alertThreshold);
-    } else {
+    UserClient.UserAlertContact contact =
+        userClient.getUserAlertContact(store.getOwnerUid()).orElse(null);
+    if (contact == null || contact.email() == null || contact.email().isBlank()) {
       log.info(
           "Stock alert detected for store '{}', product '{}' (stock={}), but merchant email could not be resolved",
           store.getName(),
           product.getName(),
           targetStock);
+      return;
     }
+    if (!contact.stockAlertsEnabled()) {
+      log.debug(
+          "Skipping stock alert email for merchant {} (user unsubscribed)", store.getOwnerUid());
+      return;
+    }
+    stockAlertEmailService.sendStockAlertAsync(
+        contact.email(),
+        store.getOwnerUid(),
+        store.getName(),
+        product.getName(),
+        product.getReference(),
+        targetStock,
+        alertThreshold);
   }
 
   private Store findStoreByUidOrThrow(UUID storeUid) {

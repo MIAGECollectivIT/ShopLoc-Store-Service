@@ -90,6 +90,14 @@ public class StoreService {
   }
 
   @Transactional(readOnly = true)
+  public List<Store> getActiveStoresByOwnerUid(UUID ownerUid) {
+    if (ownerUid == null) {
+      return List.of();
+    }
+    return storeRepository.findByOwnerUidAndStatus(ownerUid, StoreStatus.ACTIVE);
+  }
+
+  @Transactional(readOnly = true)
   public ImageResource getStoreImage(UUID storeUid) {
     Store store = findStoreByUidOrThrow(storeUid);
 

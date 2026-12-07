@@ -594,4 +594,68 @@ class StoreSecurityIntegrationTest {
         .andExpect(jsonPath("$[0].userId").doesNotExist())
         .andExpect(jsonPath("$[0].uid").exists());
   }
+
+  @Test
+  @DisplayName(
+      "GET /v1/stores?includeRevoked=true without JWT -> should return 403 Forbidden (no public enumeration)")
+  void shouldDenyIncludeRevokedWithoutToken() throws Exception {
+    mockMvc
+        .perform(get("/v1/stores").param("includeRevoked", "true"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @Test
+  @DisplayName("GET /v1/stores/page?includeRevoked=true without JWT -> should return 403 Forbidden")
+  void shouldDenyPaginatedIncludeRevokedWithoutToken() throws Exception {
+    mockMvc
+        .perform(get("/v1/stores/page").param("includeRevoked", "true"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @Test
+  @DisplayName(
+      "GET /v1/stores?includeRevoked=true with CLIENT or MERCHANT JWT -> should return 403 Forbidden")
+  void shouldDenyIncludeRevokedForNonAdminUserRoles() throws Exception {
+    String clientToken = generateTestToken("CLIENT", "client@shoploc.fr");
+    String merchantToken = generateTestToken("MERCHANT", "merchant@shoploc.fr");
+
+    mockMvc
+        .perform(
+            get("/v1/stores")
+                .param("includeRevoked", "true")
+                .header("Authorization", "Bearer " + clientToken))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            get("/v1/stores")
+                .param("includeRevoked", "true")
+                .header("Authorization", "Bearer " + merchantToken))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName(
+      "GET /v1/stores?includeRevoked=true with ADMIN or SERVICE JWT -> should return 200 OK")
+  void shouldAllowIncludeRevokedForAdminAndServiceRoles() throws Exception {
+    when(storeService.getAllStores(true)).thenReturn(Collections.emptyList());
+    String adminToken = generateTestToken("ADMIN", "admin@shoploc.fr");
+    String serviceToken = generateTestToken("SERVICE", "observability@shoploc.internal");
+
+    mockMvc
+        .perform(
+            get("/v1/stores")
+                .param("includeRevoked", "true")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            get("/v1/stores")
+                .param("includeRevoked", "true")
+                .header("Authorization", "Bearer " + serviceToken))
+        .andExpect(status().isOk());
+  }
 }

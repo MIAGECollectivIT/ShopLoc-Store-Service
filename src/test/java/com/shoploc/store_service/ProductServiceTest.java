@@ -419,7 +419,11 @@ class ProductServiceTest {
     when(productRepository.findByStoreIdAndUidForUpdate(1L, productUid))
         .thenReturn(Optional.of(sampleProduct));
     when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-    when(userClient.getUserEmail(ownerUid)).thenReturn(Optional.of("merchant@test.fr"));
+    when(userClient.getUserAlertContact(ownerUid))
+        .thenReturn(
+            Optional.of(
+                new com.shoploc.store_service.client.UserClient.UserAlertContact(
+                    "merchant@test.fr", true)));
 
     StockUpdateRequest request = StockUpdateRequest.ofDelta(-6);
     ProductResponse response =
@@ -430,6 +434,7 @@ class ProductServiceTest {
     verify(stockAlertEmailService)
         .sendStockAlertAsync(
             eq("merchant@test.fr"),
+            eq(ownerUid),
             eq("Boulangerie Paul"),
             eq("Croissant au beurre"),
             eq("REF-001"),
@@ -447,7 +452,11 @@ class ProductServiceTest {
     when(productRepository.findByStoreIdAndUidForUpdate(1L, productUid))
         .thenReturn(Optional.of(sampleProduct));
     when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-    when(userClient.getUserEmail(ownerUid)).thenReturn(Optional.of("merchant@test.fr"));
+    when(userClient.getUserAlertContact(ownerUid))
+        .thenReturn(
+            Optional.of(
+                new com.shoploc.store_service.client.UserClient.UserAlertContact(
+                    "merchant@test.fr", true)));
 
     StockUpdateRequest request = StockUpdateRequest.ofAbsolute(0);
     ProductResponse response =
@@ -458,11 +467,33 @@ class ProductServiceTest {
     verify(stockAlertEmailService)
         .sendStockAlertAsync(
             eq("merchant@test.fr"),
+            eq(ownerUid),
             eq("Boulangerie Paul"),
             eq("Croissant au beurre"),
             eq("REF-001"),
             eq(0),
             eq(5));
+  }
+
+  @Test
+  @DisplayName("updateStock should not trigger stock alert when merchant has unsubscribed")
+  void shouldNotTriggerStockAlertWhenStoreUnsubscribed() {
+    sampleProduct.setStockQuantity(10);
+    sampleProduct.setAlertThreshold(5);
+    when(storeRepository.findByUid(storeUid)).thenReturn(Optional.of(sampleStore));
+    when(productRepository.findByStoreIdAndUidForUpdate(1L, productUid))
+        .thenReturn(Optional.of(sampleProduct));
+    when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(userClient.getUserAlertContact(ownerUid))
+        .thenReturn(
+            Optional.of(
+                new com.shoploc.store_service.client.UserClient.UserAlertContact(
+                    "merchant@test.fr", false)));
+
+    StockUpdateRequest request = StockUpdateRequest.ofDelta(-6);
+    productService.updateStock(storeUid, productUid, request, ownerUid, "MERCHANT");
+
+    org.mockito.Mockito.verifyNoInteractions(stockAlertEmailService);
   }
 
   @Test

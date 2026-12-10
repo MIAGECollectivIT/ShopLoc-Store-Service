@@ -7,11 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shoploc.store_service.client.UserClient;
+import com.shoploc.store_service.controller.StoreController;
+import com.shoploc.store_service.dto.PageResponse;
+import com.shoploc.store_service.dto.StoreResponse;
 import com.shoploc.store_service.entity.Product;
 import com.shoploc.store_service.entity.Store;
 import com.shoploc.store_service.entity.StoreStatus;
 import com.shoploc.store_service.repository.ProductRepository;
 import com.shoploc.store_service.repository.StoreRepository;
+import com.shoploc.store_service.security.RoleInterceptor;
 import com.shoploc.store_service.storage.ImageStorageService;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -21,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -33,6 +39,7 @@ import org.springframework.web.context.WebApplicationContext;
 class CatalogPaginationIntegrationTest {
 
   @Autowired private WebApplicationContext webApplicationContext;
+  @Autowired private StoreController storeController;
   @Autowired private StoreRepository storeRepository;
   @Autowired private ProductRepository productRepository;
   @Autowired private CacheManager cacheManager;
@@ -204,5 +211,68 @@ class CatalogPaginationIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(5))
         .andExpect(jsonPath("$.content[0].name").value("Livre B1"));
+  }
+
+  @Test
+  @DisplayName(
+      "GET /v1/stores/me/page -> paginates only active stores owned by authenticated merchant and rejects anonymous")
+  void shouldPaginateAuthenticatedMerchantActiveStores() throws Exception {
+    mockMvc.perform(get("/v1/stores/me/page")).andExpect(status().isUnauthorized());
+
+    UUID merchantUid = UUID.randomUUID();
+    UUID otherMerchantUid = UUID.randomUUID();
+
+    for (int i = 1; i <= 17; i++) {
+      Store owned =
+          new Store(
+              String.format("Ma Boutique %02d", i),
+              i + " rue Marchande",
+              null,
+              "Alimentation",
+              "FR7630006000011234567890189",
+              merchantUid);
+      owned.setStatus(StoreStatus.ACTIVE);
+      storeRepository.save(owned);
+    }
+    Store ownedRevoked =
+        new Store(
+            "Ma Boutique Revoquee",
+            "99 rue Fermee",
+            null,
+            "Mode",
+            "FR7630006000011234567890189",
+            merchantUid);
+    ownedRevoked.setStatus(StoreStatus.REVOKED);
+    storeRepository.save(ownedRevoked);
+
+    Store otherStore =
+        new Store(
+            "Boutique Autre",
+            "1 rue Voisine",
+            null,
+            "Culture",
+            "FR7630006000011234567890189",
+            otherMerchantUid);
+    otherStore.setStatus(StoreStatus.ACTIVE);
+    storeRepository.save(otherStore);
+
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setAttribute(RoleInterceptor.ATTR_USER_ID, merchantUid);
+    request.setAttribute(RoleInterceptor.ATTR_USER_ROLE, "MERCHANT");
+
+    ResponseEntity<PageResponse<StoreResponse>> page0 =
+        storeController.getMyStoresPaginated(0, 15, request);
+    org.assertj.core.api.Assertions.assertThat(page0.getBody()).isNotNull();
+    org.assertj.core.api.Assertions.assertThat(page0.getBody().content()).hasSize(15);
+    org.assertj.core.api.Assertions.assertThat(page0.getBody().totalElements()).isEqualTo(17);
+    org.assertj.core.api.Assertions.assertThat(page0.getBody().totalPages()).isEqualTo(2);
+    org.assertj.core.api.Assertions.assertThat(page0.getBody().first()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(page0.getBody().last()).isFalse();
+
+    ResponseEntity<PageResponse<StoreResponse>> page1 =
+        storeController.getMyStoresPaginated(1, 15, request);
+    org.assertj.core.api.Assertions.assertThat(page1.getBody()).isNotNull();
+    org.assertj.core.api.Assertions.assertThat(page1.getBody().content()).hasSize(2);
+    org.assertj.core.api.Assertions.assertThat(page1.getBody().last()).isTrue();
   }
 }

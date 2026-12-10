@@ -169,6 +169,37 @@ public class StoreController {
     return responseList;
   }
 
+  @GetMapping("/me/page")
+  @RequiresRole({"MERCHANT", "ADMIN"})
+  @Operation(
+      summary =
+          "Récupère les commerces actifs paginés du commerçant authentifié via son token JWT (anti-IDOR)")
+  public ResponseEntity<com.shoploc.store_service.dto.PageResponse<StoreResponse>>
+      getMyStoresPaginated(
+          @RequestParam(defaultValue = "0") int page,
+          @RequestParam(defaultValue = "15") int size,
+          HttpServletRequest servletRequest) {
+    UUID authenticatedUserId = extractAuthenticatedUserId(servletRequest);
+    if (authenticatedUserId == null) {
+      throw new AccessDeniedException(
+          "Identifiant commerçant introuvable dans le jeton d'authentification");
+    }
+    boolean isAdmin = "ADMIN".equalsIgnoreCase(extractAuthenticatedUserRole(servletRequest));
+    org.springframework.data.domain.Page<Store> storePage =
+        storeService.getStoresPage(authenticatedUserId, false, null, null, "default", page, size);
+    List<StoreResponse> content =
+        storePage.getContent().stream()
+            .map(store -> StoreResponse.fromEntity(store, isAdmin, true))
+            .toList();
+    return ResponseEntity.ok(
+        com.shoploc.store_service.dto.PageResponse.of(
+            content,
+            storePage.getNumber(),
+            storePage.getSize(),
+            storePage.getTotalElements(),
+            storePage.getTotalPages()));
+  }
+
   @GetMapping("/search")
   @Operation(
       summary = "Recherche et filtrage multi-critères des commerces partenaires (accès public)")

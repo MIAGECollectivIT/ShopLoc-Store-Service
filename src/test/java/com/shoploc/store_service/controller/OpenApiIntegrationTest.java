@@ -55,4 +55,3 @@ class OpenApiIntegrationTest {
         .andExpect(jsonPath("$.paths['/api/v1/stores']").doesNotExist());
   }
 }
-

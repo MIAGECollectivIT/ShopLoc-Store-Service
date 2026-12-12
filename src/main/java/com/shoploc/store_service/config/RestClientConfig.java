@@ -2,6 +2,7 @@ package com.shoploc.store_service.config;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +36,7 @@ public class RestClientConfig {
   @Bean
   @Scope("prototype")
   @ConditionalOnMissingBean
+  @SuppressWarnings("PMD.CloseResource")
   public RestClient.Builder restClientBuilder(
       @Value("${spring.http.client.connect-timeout:2s}") Duration connectTimeout,
       @Value("${spring.http.client.read-timeout:5s}") Duration readTimeout) {
@@ -42,6 +44,19 @@ public class RestClientConfig {
         new JdkClientHttpRequestFactory(
             HttpClient.newBuilder().connectTimeout(connectTimeout).build());
     requestFactory.setReadTimeout(readTimeout);
-    return RestClient.builder().requestFactory(requestFactory);
+    return RestClient.builder()
+        .requestFactory(requestFactory)
+        .requestInterceptor(
+            (request, body, execution) -> {
+              String correlationId = MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
+              if (correlationId != null
+                  && !correlationId.isBlank()
+                  && !request
+                      .getHeaders()
+                      .containsHeader(CorrelationIdFilter.CORRELATION_ID_HEADER)) {
+                request.getHeaders().add(CorrelationIdFilter.CORRELATION_ID_HEADER, correlationId);
+              }
+              return execution.execute(request, body);
+            });
   }
 }

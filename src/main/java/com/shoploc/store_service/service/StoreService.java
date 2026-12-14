@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +33,11 @@ import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -68,9 +74,67 @@ public class StoreService {
 
   @Transactional(readOnly = true)
   public List<Store> searchStores(String query, List<String> categories) {
-    org.springframework.data.jpa.domain.Specification<Store> spec =
+    Specification<Store> spec =
         StoreSpecifications.withFilters(query, categories, StoreStatus.ACTIVE);
     return storeRepository.findAll(spec);
+  }
+
+  @Transactional(readOnly = true)
+  public Page<Store> getStoresPage(
+      UUID userId,
+      boolean includeRevoked,
+      String query,
+      List<String> categories,
+      String sort,
+      int page,
+      int size) {
+    int safePage = Math.max(0, page);
+    int safeSize = Math.min(100, Math.max(1, size));
+    StoreStatus statusFilter = includeRevoked ? null : StoreStatus.ACTIVE;
+    Specification<Store> spec =
+        StoreSpecifications.withFilters(query, categories, statusFilter, userId);
+
+    PageRequest pageable = PageRequest.of(safePage, safeSize, resolveStoreSort(sort));
+    Page<Store> rawPage = storeRepository.findAll(spec, pageable);
+
+    if (rawPage.isEmpty()) {
+      return rawPage;
+    }
+
+    List<UUID> pageUids = rawPage.getContent().stream().map(Store::getUid).toList();
+    Map<UUID, Store> hydratedByUid = new HashMap<>();
+    for (Store hydrated : storeRepository.findByUidIn(pageUids)) {
+      hydratedByUid.put(hydrated.getUid(), hydrated);
+    }
+
+    List<Store> orderedContent =
+        pageUids.stream().map(hydratedByUid::get).filter(java.util.Objects::nonNull).toList();
+
+    return new PageImpl<>(orderedContent, pageable, rawPage.getTotalElements());
+  }
+
+  @Cacheable(value = "stores", key = "'categories'")
+  @Transactional(readOnly = true)
+  public List<String> getActiveCategories() {
+    return storeRepository.findDistinctCategoriesByStatus(StoreStatus.ACTIVE).stream()
+        .map(String::trim)
+        .filter(c -> !c.isBlank())
+        .distinct()
+        .toList();
+  }
+
+  private Sort resolveStoreSort(String sort) {
+    String normalized = sort != null ? sort.trim().toLowerCase(Locale.ROOT) : "default";
+    return switch (normalized) {
+      case "name-asc" -> Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
+      case "name-desc" -> Sort.by(Sort.Order.desc("name").ignoreCase(), Sort.Order.asc("id"));
+      case "category" ->
+          Sort.by(
+              Sort.Order.asc("category").ignoreCase(),
+              Sort.Order.asc("name").ignoreCase(),
+              Sort.Order.asc("id"));
+      default -> Sort.by(Sort.Order.asc("id"));
+    };
   }
 
   @Transactional(readOnly = true)

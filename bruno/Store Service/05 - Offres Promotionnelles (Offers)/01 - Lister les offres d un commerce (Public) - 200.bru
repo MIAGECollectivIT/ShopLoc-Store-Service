@@ -1,0 +1,16 @@
+meta {
+  name: 01 - Lister les offres d un commerce (Public) - 200
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/stores/{{storeId}}/offers
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+

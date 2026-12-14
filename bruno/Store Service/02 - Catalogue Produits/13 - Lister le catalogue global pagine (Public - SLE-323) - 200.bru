@@ -1,0 +1,17 @@
+meta {
+  name: 13 - Lister le catalogue global pagine (Public - SLE-323) - 200
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/v1/stores/products/page?page=0&size=12
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.content: isDefined
+}
+

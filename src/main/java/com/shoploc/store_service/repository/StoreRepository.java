@@ -9,6 +9,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -42,4 +44,10 @@ public interface StoreRepository
   List<Store> findByUidIn(List<UUID> uids);
 
   boolean existsByUid(UUID uid);
+
+  @Query(
+      "SELECT DISTINCT s.category FROM Store s "
+          + "WHERE s.status = :status AND s.category IS NOT NULL AND TRIM(s.category) <> '' "
+          + "ORDER BY LOWER(s.category) ASC")
+  List<String> findDistinctCategoriesByStatus(@Param("status") StoreStatus status);
 }
